@@ -24,8 +24,12 @@ export function authErrorMessage(message: string): string {
   if (normalized.includes("unable to validate email") || normalized.includes("invalid email")) {
     return "Informe um e-mail válido.";
   }
-  if (normalized.includes("rate limit") || normalized.includes("too many")) {
-    return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
+  if (
+    normalized.includes("rate limit") ||
+    normalized.includes("too many") ||
+    normalized.includes("over_email_send_rate_limit")
+  ) {
+    return "Limite de envio de e-mails atingido. O serviço libera poucos e-mails por hora: aguarde cerca de 1 hora e tente novamente.";
   }
   if (normalized.includes("for security purposes")) {
     return "Aguarde alguns segundos antes de tentar novamente.";

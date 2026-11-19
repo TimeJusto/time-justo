@@ -45,6 +45,11 @@ export default function EsqueciSenha() {
             link para redefinir a senha. Abra o link no mesmo aparelho para criar
             uma nova senha.
           </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            O envio pode levar alguns minutos. Se não chegar, aguarde cerca de 1
+            hora antes de pedir outro link: o serviço de e-mail aceita poucos
+            envios por hora.
+          </p>
         </div>
         <Button asChild variant="outline" className="w-full">
           <Link to="/entrar">Voltar para Entrar</Link>

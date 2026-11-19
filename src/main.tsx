@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import "./i18n/config";
+import { redirectRecoveryLink } from "./lib/authLink";
 import { bootstrapGeneratedSiteAnalytics } from "./analytics.ts";
 import App from "./App.tsx";
 import "./index.css";
@@ -11,5 +12,6 @@ if (!container) {
 }
 
 bootstrapGeneratedSiteAnalytics();
+redirectRecoveryLink();
 
 createRoot(container).render(<App />);

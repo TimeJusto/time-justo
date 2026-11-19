@@ -5,6 +5,7 @@ import { KeyRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { authErrorMessage } from "@/lib/authMessages";
+import { AUTH_LINK_ERROR_MESSAGE } from "@/lib/authLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +56,11 @@ export default function RedefinirSenha() {
             Para redefinir a senha, abra o link que enviamos para o seu e-mail.
             O link precisa ser aberto neste mesmo aparelho.
           </p>
+          {AUTH_LINK_ERROR_MESSAGE ? (
+            <p className="mt-2 rounded-md bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+              {AUTH_LINK_ERROR_MESSAGE}
+            </p>
+          ) : null}
         </div>
         <Button asChild variant="outline" className="w-full">
           <Link to="/esqueci-senha">Pedir um novo link</Link>
