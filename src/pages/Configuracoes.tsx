@@ -170,7 +170,7 @@ export default function Configuracoes() {
   const handleClear = () => {
     clearAll();
     setClearOpen(false);
-    toast.success("Todos os dados foram apagados deste aparelho.");
+    toast.success("Todos os dados foram apagados.");
   };
 
   return (
@@ -527,8 +527,9 @@ export default function Configuracoes() {
               Zona de perigo
             </h3>
             <p className="mb-3 text-sm text-muted-foreground">
-              Restaurar volta aos dados iniciais. Apagar remove tudo deste
-              aparelho e deixa o app vazio. Nenhuma das ações pode ser desfeita.
+              Restaurar volta aos dados iniciais. Apagar remove tudo da sua
+              conta neste aparelho (e da nuvem, se você for Premium) e deixa o
+              app vazio. Nenhuma das ações pode ser desfeita.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -604,7 +605,7 @@ export default function Configuracoes() {
         open={clearOpen}
         onOpenChange={setClearOpen}
         title="Apagar todos os dados?"
-        description="Isto remove o cadastro de jogadores, as configurações, o sorteio atual e o histórico salvos neste aparelho. Esta ação não pode ser desfeita."
+        description="Isto remove o cadastro de jogadores, as configurações, o sorteio atual e o histórico da sua conta. Esta ação não pode ser desfeita."
         confirmLabel="Apagar tudo"
         destructive
         onConfirm={handleClear}

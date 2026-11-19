@@ -1,11 +1,7 @@
 import { Link } from "react-router-dom";
 import { Check, Gem, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import {
-  TRIAL_MATCHES,
-  getPlanLimits,
-  trialMatchesLeft,
-} from "@/lib/planLimits";
+import { getPlanLimits, trialMatchesLeft } from "@/lib/planLimits";
 import type { StarScale } from "@/lib/scale";
 import { Button } from "@/components/ui/button";
 
@@ -19,7 +15,7 @@ function scaleText(scales: StarScale[]): string {
 }
 
 export default function Premium() {
-  const { user, profile, premiumSource } = useAuth();
+  const { profile, premiumSource } = useAuth();
   const remaining = trialMatchesLeft(profile);
 
   // A comparação é montada a partir do arquivo único de regras.
@@ -97,20 +93,7 @@ export default function Premium() {
         </p>
       </div>
 
-      {!user ? (
-        <div className="rounded-xl border bg-success-light p-5 text-success">
-          <p className="font-semibold">
-            Crie uma conta e ganhe {TRIAL_MATCHES} partidas Premium grátis
-          </p>
-          <p className="mt-1 text-sm">
-            O teste conta 1 partida por dia com sorteio. Sem conta, você continua
-            no plano Grátis com os dados no aparelho.
-          </p>
-          <Button asChild className="mt-3">
-            <Link to="/criar-conta">Criar conta</Link>
-          </Button>
-        </div>
-      ) : premiumSource === "trial" ? (
+      {premiumSource === "trial" ? (
         <div className="rounded-xl border bg-success-light p-5 text-success">
           <p className="font-semibold">
             Teste Premium: faltam {remaining}{" "}
@@ -220,15 +203,9 @@ export default function Premium() {
         <Button asChild variant="outline">
           <Link to="/times">Voltar ao app</Link>
         </Button>
-        {user ? (
-          <Button asChild variant="ghost">
-            <Link to="/configuracoes">Minha conta</Link>
-          </Button>
-        ) : (
-          <Button asChild variant="ghost">
-            <Link to="/entrar">Já tenho conta</Link>
-          </Button>
-        )}
+        <Button asChild variant="ghost">
+          <Link to="/configuracoes">Minha conta</Link>
+        </Button>
       </div>
     </div>
   );

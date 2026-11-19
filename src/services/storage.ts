@@ -16,21 +16,34 @@ export const REPO_KEYS = {
   profileCache: `${PREFIX}profile-cache`,
   drawUsage: `${PREFIX}draw-usage`,
   onboardingSeen: `${PREFIX}onboarding-seen`,
+  deviceMigration: `${PREFIX}device-migration`,
 } as const;
 
-/** O guia "Como começar" já foi mostrado neste aparelho. */
-export function hasSeenOnboarding(): boolean {
-  return localStorage.getItem(REPO_KEYS.onboardingSeen) === "1";
+/** O guia "Como começar" já foi mostrado para esta conta. */
+export function hasSeenOnboarding(userId: string): boolean {
+  return localStorage.getItem(`${REPO_KEYS.onboardingSeen}:${userId}`) === "1";
 }
 
-export function markOnboardingSeen(): void {
-  localStorage.setItem(REPO_KEYS.onboardingSeen, "1");
+export function markOnboardingSeen(userId: string): void {
+  localStorage.setItem(`${REPO_KEYS.onboardingSeen}:${userId}`, "1");
 }
 
-/** Espaço dos dados do aparelho (plano Grátis, sem login). */
+/** Conta que já recebeu os dados que existiam no aparelho sem login. */
+export function readDeviceMigration(): string | null {
+  return localStorage.getItem(REPO_KEYS.deviceMigration);
+}
+
+export function markDeviceMigration(userId: string): void {
+  localStorage.setItem(REPO_KEYS.deviceMigration, userId);
+}
+
+/**
+ * Espaço legado dos dados usados sem conta. Não é mais usado para trabalhar:
+ * serve apenas como origem da migração feita no primeiro login.
+ */
 export const DEVICE_SCOPE = "device";
 
-/** Espaço dos dados de uma conta com nuvem (separado do aparelho). */
+/** Espaço dos dados de uma conta (sempre exige sessão válida). */
 export function accountScope(userId: string): string {
   return `acct-${userId}`;
 }

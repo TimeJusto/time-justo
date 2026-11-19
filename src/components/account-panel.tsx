@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Cloud,
   HardDrive,
   Loader2,
-  LogIn,
   LogOut,
   Trash2,
-  UserPlus,
   UserRound,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,7 +61,7 @@ export function AccountPanel() {
 
   const handleSignOut = async () => {
     await signOut();
-    toast.success("Você saiu da conta. Os dados deste aparelho foram limpos.");
+    toast.success("Você saiu da conta.");
   };
 
   const handleDelete = async () => {
@@ -139,45 +137,19 @@ export function AccountPanel() {
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            {user ? (
-              <>
-                <Button variant="outline" onClick={handleSignOut}>
-                  <LogOut className="h-4 w-4" />
-                  Sair
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => setConfirmOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Excluir minha conta
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button asChild>
-                  <Link to="/entrar">
-                    <LogIn className="h-4 w-4" />
-                    Entrar
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/criar-conta">
-                    <UserPlus className="h-4 w-4" />
-                    Criar conta
-                  </Link>
-                </Button>
-              </>
-            )}
+            <Button variant="outline" onClick={handleSignOut}>
+              <LogOut className="h-4 w-4" />
+              Sair
+            </Button>
+            <Button
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirmOpen(true)}
+            >
+              <Trash2 className="h-4 w-4" />
+              Excluir minha conta
+            </Button>
           </div>
-
-          {!user ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Crie uma conta e ganhe 3 partidas Premium grátis. Sem conta, o app
-              continua funcionando com os dados neste aparelho.
-            </p>
-          ) : null}
         </>
       )}
 

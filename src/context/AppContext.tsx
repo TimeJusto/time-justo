@@ -22,8 +22,8 @@ import type {
 import {
   DEVICE_SCOPE,
   accountScope,
-  isSeeded,
-  markSeeded,
+  markDeviceMigration,
+  readDeviceMigration,
 } from "@/services/storage";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -39,7 +39,6 @@ import {
   getLastSync,
   getLocalUpdatedAt,
   getQueue,
-  hasLocalData,
   markQueued,
   markTombstone,
   pushEntities,
@@ -56,6 +55,7 @@ import {
   recordDrawUsage,
 } from "@/services/drawUsage";
 import { performDraw } from "@/algorithm/drawAlgorithm";
+import { INITIAL_SETTINGS } from "@/data/initialData";
 import { normalizeName, sortPlayers } from "@/lib/normalize";
 import { formatDateBR } from "@/lib/format";
 import { getLabels, type GameLabels } from "@/lib/labels";
@@ -108,10 +108,8 @@ interface AppContextValue {
   /** Momento da última atualização vinda da nuvem (realtime ou busca periódica). */
   liveSyncAt: number | null;
   online: boolean;
-  /** Pergunta para levar os dados do aparelho quando a conta está vazia. */
-  deviceUpload: { players: number } | null;
-  acceptDeviceUpload(): Promise<void>;
-  declineDeviceUpload(): void;
+  /** Dados da conta já carregados (nada é exibido antes da sessão). */
+  dataReady: boolean;
   refreshAccount(): Promise<void>;
   premiumNotice: PremiumNoticeKind | null;
   showPremiumNotice(kind: PremiumNoticeKind): void;
@@ -121,11 +119,14 @@ interface AppContextValue {
 /** Estrelas aceitas pelo cadastro (o plano limita a entrada, não os dados antigos). */
 const MAX_STARS_ABSOLUTE = 10;
 
-/** Primeira execução: app começa vazio, apenas com as configurações padrão. */
-function seedIfNeeded(): void {
-  if (isSeeded()) return;
-  writeSnapshot(DEVICE_SCOPE, { ...EMPTY_SNAPSHOT });
-  markSeeded();
+/** Espaço com dados do grupo (jogadores, histórico, sorteio ou configuração salva). */
+function hasAccountContent(snapshot: AppDataSnapshot): boolean {
+  return (
+    snapshot.players.length > 0 ||
+    snapshot.history.length > 0 ||
+    snapshot.currentDraw !== null ||
+    snapshot.settings.configured
+  );
 }
 
 function clampStars(stars: number, starScale: number): number {
@@ -144,26 +145,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     premiumSource,
     profile,
     loading: authLoading,
+    profileLoading,
     refreshProfile,
   } = useAuth();
   const userId = user?.id ?? null;
 
-  /** Espaço em uso: dados do aparelho ou da conta com nuvem (nunca misturados). */
-  const activeScope =
-    isCloud && userId ? accountScope(userId) : DEVICE_SCOPE;
-
-  const [players, setPlayers] = useState<Player[]>(
-    () => readSnapshot(DEVICE_SCOPE).players,
-  );
-  const [settings, setSettings] = useState<Settings>(
-    () => readSnapshot(DEVICE_SCOPE).settings,
-  );
-  const [currentDraw, setCurrentDraw] = useState<CurrentDraw | null>(
-    () => readSnapshot(DEVICE_SCOPE).currentDraw,
-  );
-  const [history, setHistory] = useState<Draw[]>(
-    () => readSnapshot(DEVICE_SCOPE).history,
-  );
+  // Nenhum dado é exibido antes de existir sessão válida e plano confirmado.
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [settings, setSettings] = useState<Settings>(INITIAL_SETTINGS);
+  const [currentDraw, setCurrentDraw] = useState<CurrentDraw | null>(null);
+  const [history, setHistory] = useState<Draw[]>([]);
+  const [dataReady, setDataReady] = useState(false);
 
   const [online, setOnline] = useState<boolean>(() =>
     typeof navigator === "undefined" ? true : navigator.onLine,
@@ -173,19 +165,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     getLastSync(),
   );
   const [liveSyncAt, setLiveSyncAt] = useState<number | null>(null);
-  const [deviceUpload, setDeviceUpload] = useState<{ players: number } | null>(
-    null,
-  );
   const [premiumNotice, setPremiumNotice] = useState<PremiumNoticeKind | null>(
     null,
   );
 
-  const scopeRef = useRef<string>(DEVICE_SCOPE);
-  const pendingDeviceRef = useRef<{
-    userId: string;
-    scope: string;
-    snapshot: AppDataSnapshot;
-  } | null>(null);
+  /** Espaço da conta em uso ("" enquanto não há sessão). */
+  const scopeRef = useRef<string>("");
+  /** "cloud" = conta Premium/admin, "local" = conta Grátis neste aparelho. */
+  const modeRef = useRef<"cloud" | "local" | "">("");
   const pullSignatureRef = useRef<string>("");
   const lastNetworkToastRef = useRef<number>(0);
   const trialDrawRef = useRef<number>(0);
@@ -231,10 +218,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const persist = useCallback(
     (patch: Partial<AppDataSnapshot>, entities: EntityKey[]) => {
       const scope = scopeRef.current;
+      // Sem sessão não existe gravação local: o app inteiro exige login.
+      if (!scope || !userId || scope === DEVICE_SCOPE) return;
+
       const at = Date.now();
       writeSnapshot(scope, patch, at);
 
-      if (!isCloud || !userId || scope === DEVICE_SCOPE) return;
+      if (!isCloud) return;
 
       if (!navigator.onLine) {
         markQueued(scope, entities);
@@ -533,8 +523,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [players, history, commit]);
 
   /* ---------------------------------------------------------------- */
-  /* Entrada na conta com nuvem                                        */
+  /* Entrada na conta (sempre com sessão válida)                       */
   /* ---------------------------------------------------------------- */
+
+  /**
+   * Leva para a conta os dados que ficaram no aparelho sem login.
+   * Só acontece uma vez por aparelho: o espaço antigo é esvaziado para os
+   * dados não caírem em outra conta depois.
+   */
+  const takeDeviceData = useCallback(
+    (uid: string, scope: string): AppDataSnapshot | null => {
+      const owner = readDeviceMigration();
+      if (owner && owner !== uid) return null;
+
+      const device = readSnapshot(DEVICE_SCOPE);
+      if (!hasAccountContent(device)) return null;
+
+      writeSnapshot(scope, device, Date.now());
+      markDeviceMigration(uid);
+      clearScope(DEVICE_SCOPE);
+      return device;
+    },
+    [],
+  );
+
+  /**
+   * A conta já tem dados na nuvem: nada é misturado, mas os dados antigos do
+   * aparelho ficam marcados como desta conta para não caírem em outra.
+   */
+  const claimDeviceData = useCallback((uid: string) => {
+    if (readDeviceMigration()) return;
+    if (!hasAccountContent(readSnapshot(DEVICE_SCOPE))) return;
+    markDeviceMigration(uid);
+  }, []);
 
   const enterCloudAccount = useCallback(
     async (uid: string, scope: string) => {
@@ -542,10 +563,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const cloud = await fetchCloudSnapshot(uid);
 
       if (!cloud) {
+        // Sem rede: mostra o espelho local da conta. A migração do aparelho
+        // acontece quando a nuvem responder (nunca grava às cegas).
         setSyncStatus(navigator.onLine ? "error" : "pending");
         if (navigator.onLine) showNetworkToast();
-        // Sem rede: mostra o espelho local da conta, se existir.
         applySnapshot(readSnapshot(scope));
+        setDataReady(true);
         return;
       }
 
@@ -558,100 +581,134 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setLastSync(at);
         setLastSyncAtState(at);
         setSyncStatus("idle");
+        setDataReady(true);
+        claimDeviceData(uid);
         return;
       }
 
-      // Conta sem dados: começa no padrão e pergunta se quer levar o aparelho.
-      applySnapshot(EMPTY_SNAPSHOT);
-      writeSnapshot(scope, { ...EMPTY_SNAPSHOT }, 0);
-      setSyncStatus("idle");
+      // Conta sem dados na nuvem: usa a cópia local da conta ou os dados do
+      // aparelho e envia tudo para a nuvem.
+      const local = readSnapshot(scope);
+      const fromDevice = !hasAccountContent(local);
+      const source = fromDevice ? takeDeviceData(uid, scope) : local;
 
-      const deviceSnapshot = readSnapshot(DEVICE_SCOPE);
-      if (hasLocalData(deviceSnapshot) && deviceSnapshot.players.length > 0) {
-        pendingDeviceRef.current = {
-          userId: uid,
-          scope,
-          snapshot: deviceSnapshot,
-        };
-        setDeviceUpload({ players: deviceSnapshot.players.length });
+      if (!source) {
+        applySnapshot(EMPTY_SNAPSHOT);
+        writeSnapshot(scope, { ...EMPTY_SNAPSHOT }, 0);
+        setSyncStatus("idle");
+        setDataReady(true);
+        return;
       }
-    },
-    [applySnapshot, showNetworkToast],
-  );
 
-  const acceptDeviceUpload = useCallback(async () => {
-    const pending = pendingDeviceRef.current;
-    pendingDeviceRef.current = null;
-    setDeviceUpload(null);
-    if (!pending) return;
-
-    const { userId: uid, scope, snapshot } = pending;
-    applySnapshot(snapshot);
-    writeSnapshot(scope, snapshot, 0);
-    setSyncStatus("syncing");
-    const ok = await pushEntities(
-      scope,
-      uid,
-      snapshot,
-      ALL_ENTITIES,
-      Date.now(),
-    );
-    setSyncStatus(ok ? "idle" : "pending");
-    if (!ok) markQueued(scope, ALL_ENTITIES);
-    if (ok) {
-      const at = Date.now();
-      setLastSync(at);
-      setLastSyncAtState(at);
-      toast.success("Dados do aparelho enviados para a sua conta.");
-    }
-  }, [applySnapshot]);
-
-  const declineDeviceUpload = useCallback(() => {
-    pendingDeviceRef.current = null;
-    setDeviceUpload(null);
-  }, []);
-
-  /** Troca de espaço: aparelho ↔ conta. Nunca mistura os dois. */
-  useEffect(() => {
-    if (authLoading) return;
-    if (activeScope === scopeRef.current) return;
-
-    const previous = scopeRef.current;
-    scopeRef.current = activeScope;
-
-    if (activeScope === DEVICE_SCOPE) {
-      if (previous !== DEVICE_SCOPE) {
-        if (userId) {
-          // Continua logado, mas sem nuvem: traz uma cópia só se o aparelho
-          // ainda não tiver dados próprios (nada é sobrescrito).
-          const accountSnapshot = readSnapshot(previous);
-          if (
-            hasLocalData(accountSnapshot) &&
-            !hasLocalData(readSnapshot(DEVICE_SCOPE))
-          ) {
-            writeSnapshot(DEVICE_SCOPE, accountSnapshot, Date.now());
-          }
-        } else {
-          // Saiu da conta: limpa a cópia local daquela conta.
-          clearScope(previous);
+      applySnapshot(source);
+      setDataReady(true);
+      setSyncStatus("syncing");
+      const ok = await pushEntities(
+        scope,
+        uid,
+        source,
+        ALL_ENTITIES,
+        Date.now(),
+      );
+      setSyncStatus(ok ? "idle" : "pending");
+      if (!ok) {
+        markQueued(scope, ALL_ENTITIES);
+      } else {
+        const at = Date.now();
+        setLastSync(at);
+        setLastSyncAtState(at);
+        if (fromDevice) {
+          toast.success("Levamos os dados deste aparelho para a sua conta.");
         }
       }
-      applySnapshot(readSnapshot(DEVICE_SCOPE));
+    },
+    [applySnapshot, showNetworkToast, takeDeviceData, claimDeviceData],
+  );
+
+  /** Carrega o espaço da conta em uso. Sem sessão, nada é carregado. */
+  useEffect(() => {
+    if (authLoading || profileLoading) return;
+
+    if (!userId) {
+      scopeRef.current = "";
+      modeRef.current = "";
+      applySnapshot(EMPTY_SNAPSHOT);
+      setDataReady(false);
       setSyncStatus("idle");
       setLiveSyncAt(null);
       return;
     }
 
-    if (userId) void enterCloudAccount(userId, activeScope);
-  }, [authLoading, activeScope, userId, applySnapshot, enterCloudAccount]);
+    const scope = accountScope(userId);
+    const mode: "cloud" | "local" = isCloud ? "cloud" : "local";
+    if (scope === scopeRef.current && mode === modeRef.current) return;
+
+    scopeRef.current = scope;
+    modeRef.current = mode;
+    setLiveSyncAt(null);
+    setDataReady(false);
+
+    if (mode === "cloud") {
+      void enterCloudAccount(userId, scope);
+      return;
+    }
+
+    // Plano Grátis: a conta guarda os dados neste aparelho.
+    const account = readSnapshot(scope);
+    if (hasAccountContent(account)) {
+      applySnapshot(account);
+    } else {
+      const migrated = takeDeviceData(userId, scope);
+      applySnapshot(migrated ?? account);
+    }
+    setSyncStatus("idle");
+    setDataReady(true);
+  }, [
+    authLoading,
+    profileLoading,
+    userId,
+    isCloud,
+    applySnapshot,
+    enterCloudAccount,
+    takeDeviceData,
+  ]);
 
   /** Busca a nuvem e aplica o que estiver mais novo (foco, realtime, 30s). */
   const pullCloud = useCallback(async () => {
     const scope = scopeRef.current;
-    if (!userId || !isCloud || scope === DEVICE_SCOPE) return;
+    if (!scope || !userId || !isCloud || scope === DEVICE_SCOPE) return;
 
     const cloud = await fetchCloudSnapshot(userId);
-    if (!cloud || cloud.empty) return;
+    if (!cloud) return;
+
+    // Nuvem ainda vazia: leva o espelho local (ou o aparelho) para a conta.
+    if (cloud.empty) {
+      const local = readSnapshot(scope);
+      const fromDevice = !hasAccountContent(local);
+      const source = fromDevice ? takeDeviceData(userId, scope) : local;
+      if (!source) return;
+
+      applySnapshot(source);
+      setSyncStatus("syncing");
+      const ok = await pushEntities(
+        scope,
+        userId,
+        source,
+        ALL_ENTITIES,
+        Date.now(),
+      );
+      if (ok) {
+        setSyncStatus("idle");
+        setLastSyncAtState(getLastSync());
+        if (fromDevice) {
+          toast.success("Levamos os dados deste aparelho para a sua conta.");
+        }
+      } else {
+        markQueued(scope, ALL_ENTITIES);
+        setSyncStatus(navigator.onLine ? "error" : "pending");
+      }
+      return;
+    }
 
     const local = readSnapshot(scope);
     const localUpdatedAt = getLocalUpdatedAt(scope);
@@ -696,7 +753,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       if (!ok) markQueued(scope, merged.push);
     }
-  }, [userId, isCloud, applySnapshot]);
+  }, [userId, isCloud, applySnapshot, takeDeviceData]);
 
   useEffect(() => {
     if (!isCloud || !userId) return;
@@ -789,7 +846,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const scope = scopeRef.current;
-    if (!online || !isCloud || !userId || scope === DEVICE_SCOPE) return;
+    if (!scope || !online || !isCloud || !userId || scope === DEVICE_SCOPE) return;
     const queued = getQueue(scope);
     if (queued.length === 0) return;
 
@@ -844,9 +901,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lastSyncAt,
       liveSyncAt,
       online,
-      deviceUpload,
-      acceptDeviceUpload,
-      declineDeviceUpload,
+      dataReady,
       refreshAccount,
       premiumNotice,
       showPremiumNotice,
@@ -879,9 +934,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lastSyncAt,
       liveSyncAt,
       online,
-      deviceUpload,
-      acceptDeviceUpload,
-      declineDeviceUpload,
+      dataReady,
       refreshAccount,
       premiumNotice,
       showPremiumNotice,

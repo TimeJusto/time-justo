@@ -84,7 +84,8 @@ export default function CriarConta() {
       <div>
         <h2 className="text-2xl font-bold text-foreground">Criar conta</h2>
         <p className="text-sm text-muted-foreground">
-          A conta guarda seus dados na nuvem quando você for Premium.
+          A conta guarda o cadastro, as configurações e o histórico do grupo.
+          Você começa com 3 partidas Premium grátis.
         </p>
       </div>
 

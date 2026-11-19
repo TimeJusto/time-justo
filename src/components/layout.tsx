@@ -12,11 +12,11 @@ import {
 import { NavLink, Outlet } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
 import { hasSeenOnboarding, markOnboardingSeen } from "@/services/storage";
 import { APP_LOGO, APP_NAME, DEFAULT_GROUP_NAME } from "@/lib/brand";
 import { Logo } from "@/components/logo";
 import { SyncBanner } from "@/components/sync-banner";
-import { PremiumSyncDialog } from "@/components/premium-sync-dialog";
 import { PremiumNoticeDialog } from "@/components/premium-notice";
 import { UpdateBanner } from "@/components/update-banner";
 import { SuggestionDialog } from "@/components/suggestion-dialog";
@@ -38,24 +38,29 @@ const NAV_ITEMS: NavItem[] = [
 
 /** Cabeçalho + navegação (tabs no desktop, menu inferior no mobile). */
 export function Layout() {
-  const { settings, effectiveSettings } = useApp();
+  const { settings, effectiveSettings, dataReady } = useApp();
+  const { user } = useAuth();
   const groupName = settings.groupName?.trim() || DEFAULT_GROUP_NAME;
   const groupLogo = effectiveSettings.groupLogo ?? APP_LOGO;
   const [suggestionOpen, setSuggestionOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
 
-  // Primeiro acesso sem configuração salva: mostra o guia uma vez.
+  // O guia só aparece depois de entrar ou criar conta.
   useEffect(() => {
-    if (settings.configured || hasSeenOnboarding()) return;
+    if (!user) {
+      setGuideOpen(false);
+      return;
+    }
+    if (!dataReady || settings.configured || hasSeenOnboarding(user.id)) return;
     const timer = setTimeout(() => {
-      if (!hasSeenOnboarding()) setGuideOpen(true);
+      if (!hasSeenOnboarding(user.id)) setGuideOpen(true);
     }, 1200);
     return () => clearTimeout(timer);
-  }, [settings.configured]);
+  }, [user, dataReady, settings.configured]);
 
   const closeGuide = (open: boolean) => {
     setGuideOpen(open);
-    if (!open) markOnboardingSeen();
+    if (!open && user) markOnboardingSeen(user.id);
   };
 
   return (
@@ -83,44 +88,53 @@ export function Layout() {
             </h1>
           </div>
         </div>
-        <nav className="mx-auto hidden w-full max-w-6xl gap-1 px-4 pb-3 md:flex">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-white/20 text-white"
-                    : "text-white/80 hover:bg-white/10 hover:text-white",
-                )
-              }
+
+        {/* Sem sessão válida não existe navegação: só Entrar / Criar conta. */}
+        {user ? (
+          <nav className="mx-auto hidden w-full max-w-6xl gap-1 px-4 pb-3 md:flex">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "text-white/80 hover:bg-white/10 hover:text-white",
+                  )
+                }
+              >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </NavLink>
-          ))}
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <BookOpen className="h-4 w-4" />
-            Como usar
-          </button>
-          <button
-            type="button"
-            onClick={() => setSuggestionOpen(true)}
-            className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <Lightbulb className="h-4 w-4" />
-            Enviar sugestão
-          </button>
-        </nav>
+              <BookOpen className="h-4 w-4" />
+              Como usar
+            </button>
+            <button
+              type="button"
+              onClick={() => setSuggestionOpen(true)}
+              className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Lightbulb className="h-4 w-4" />
+              Enviar sugestão
+            </button>
+          </nav>
+        ) : null}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-10">
+      <main
+        className={cn(
+          "mx-auto w-full max-w-6xl flex-1 px-4 py-6",
+          user ? "pb-24 md:pb-10" : "pb-10",
+        )}
+      >
         <UpdateBanner />
         <SyncBanner />
         <Outlet />
@@ -130,52 +144,57 @@ export function Layout() {
         {APP_NAME} © 2026
       </footer>
 
-      <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background shadow-[0_-4px_16px_rgba(0,0,0,0.06)] md:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <div className="grid grid-cols-7">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  "flex flex-col items-center justify-center gap-0.5 px-0 py-2 text-center text-[8px] font-medium leading-tight transition-colors",
-                  isActive ? "text-primary" : "text-muted-foreground",
-                )
-              }
+      {user ? (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background shadow-[0_-4px_16px_rgba(0,0,0,0.06)] md:hidden"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <div className="grid grid-cols-7">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex flex-col items-center justify-center gap-0.5 px-0 py-2 text-center text-[8px] font-medium leading-tight transition-colors",
+                    isActive ? "text-primary" : "text-muted-foreground",
+                  )
+                }
+              >
+                <item.icon className="h-5 w-5" />
+                <span className="max-w-full">{item.label}</span>
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 px-0 py-2 text-center text-[8px] font-medium leading-tight text-muted-foreground transition-colors"
             >
-              <item.icon className="h-5 w-5" />
-              <span className="max-w-full">{item.label}</span>
-            </NavLink>
-          ))}
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 px-0 py-2 text-center text-[8px] font-medium leading-tight text-muted-foreground transition-colors"
-          >
-            <BookOpen className="h-5 w-5" />
-            <span className="max-w-full">Como usar</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSuggestionOpen(true)}
-            className="flex flex-col items-center justify-center gap-0.5 px-0 py-2 text-center text-[8px] font-medium leading-tight text-muted-foreground transition-colors"
-          >
-            <Lightbulb className="h-5 w-5" />
-            <span className="max-w-full">Enviar sugestão</span>
-          </button>
-        </div>
-      </nav>
+              <BookOpen className="h-5 w-5" />
+              <span className="max-w-full">Como usar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSuggestionOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 px-0 py-2 text-center text-[8px] font-medium leading-tight text-muted-foreground transition-colors"
+            >
+              <Lightbulb className="h-5 w-5" />
+              <span className="max-w-full">Enviar sugestão</span>
+            </button>
+          </div>
+        </nav>
+      ) : null}
 
-      <PremiumSyncDialog />
       <PremiumNoticeDialog />
-      <SuggestionDialog
-        open={suggestionOpen}
-        onOpenChange={setSuggestionOpen}
-      />
-      <HowToStartDialog open={guideOpen} onOpenChange={closeGuide} />
+      {user ? (
+        <>
+          <SuggestionDialog
+            open={suggestionOpen}
+            onOpenChange={setSuggestionOpen}
+          />
+          <HowToStartDialog open={guideOpen} onOpenChange={closeGuide} />
+        </>
+      ) : null}
     </div>
   );
 }

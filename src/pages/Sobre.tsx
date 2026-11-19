@@ -29,8 +29,9 @@ export default function Sobre() {
 
         <p className="mt-4 text-sm text-muted-foreground">
           Sorteio equilibrado de times para o seu grupo, com pontuação de
-          repetição para variar as duplas a cada jogo. Os dados ficam salvos
-          apenas no seu aparelho.
+          repetição para variar as duplas a cada jogo. Os dados ficam ligados à
+          sua conta: no plano Grátis, salvos neste aparelho; no Premium, também
+          na nuvem.
         </p>
 
         <div className="mt-4 flex flex-wrap gap-2">

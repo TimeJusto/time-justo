@@ -41,7 +41,8 @@ export default function Entrar() {
       <div>
         <h2 className="text-2xl font-bold text-foreground">Entrar</h2>
         <p className="text-sm text-muted-foreground">
-          Acesse sua conta para usar os dados na nuvem no plano Premium.
+          Entre para acessar o seu grupo. A conta guarda o cadastro, as
+          configurações e o histórico.
         </p>
       </div>
 
@@ -94,8 +95,8 @@ export default function Entrar() {
       </form>
 
       <p className="text-center text-xs text-muted-foreground">
-        Você pode continuar usando o app sem entrar: no plano Grátis os dados ficam
-        neste aparelho.
+        Ainda não tem conta? Crie em menos de um minuto e comece com 3 partidas
+        Premium grátis.
       </p>
     </div>
   );

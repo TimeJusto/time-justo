@@ -1,5 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { Layout } from "@/components/layout";
+import { RequireAuth } from "@/components/require-auth";
 import Cadastro from "@/pages/Cadastro";
 import ElencoDoDia from "@/pages/ElencoDoDia";
 import Times from "@/pages/Times";
@@ -22,32 +23,39 @@ export const routers = [
     name: "app",
     element: <Layout />,
     children: [
-      {
-        index: true,
-        name: "home",
-        element: <Navigate to="/times" replace />,
-      },
-      { path: "cadastro", name: "cadastro", element: <Cadastro /> },
-      { path: "elenco", name: "elenco", element: <ElencoDoDia /> },
-      { path: "times", name: "times", element: <Times /> },
-      { path: "configuracoes", name: "configuracoes", element: <Configuracoes /> },
-      { path: "historico", name: "historico", element: <Historico /> },
+      /* Telas públicas: entrar, criar conta, recuperar senha e páginas legais. */
       { path: "entrar", name: "entrar", element: <Entrar /> },
       { path: "criar-conta", name: "criar-conta", element: <CriarConta /> },
       { path: "esqueci-senha", name: "esqueci-senha", element: <EsqueciSenha /> },
       { path: "redefinir-senha", name: "redefinir-senha", element: <RedefinirSenha /> },
       { path: "privacidade", name: "privacidade", element: <Privacidade /> },
       { path: "sobre", name: "sobre", element: <Sobre /> },
-      { path: "premium", name: "premium", element: <Premium /> },
-      { path: "admin", name: "admin", element: <Admin /> },
       { path: "excluir-conta", name: "excluir-conta", element: <ExcluirConta /> },
+
+      /* Todo o app exige sessão válida, inclusive no plano Grátis. */
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            index: true,
+            name: "home",
+            element: <Navigate to="/times" replace />,
+          },
+          { path: "cadastro", name: "cadastro", element: <Cadastro /> },
+          { path: "elenco", name: "elenco", element: <ElencoDoDia /> },
+          { path: "times", name: "times", element: <Times /> },
+          { path: "configuracoes", name: "configuracoes", element: <Configuracoes /> },
+          { path: "historico", name: "historico", element: <Historico /> },
+          { path: "premium", name: "premium", element: <Premium /> },
+          { path: "admin", name: "admin", element: <Admin /> },
+        ],
+      },
     ],
   },
   /* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */
   {
-    path: "*",
-    name: "404",
-    element: <NotFound />,
+    element: <RequireAuth />,
+    children: [{ path: "*", name: "404", element: <NotFound /> }],
   },
 ];
 

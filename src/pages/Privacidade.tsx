@@ -37,8 +37,8 @@ export default function Privacidade() {
               jogadores do momento do sorteio);
             </li>
             <li>
-              se você cria uma conta: e-mail da conta, guardado no servidor para
-              controlar o plano (Grátis ou Premium).
+              e-mail da conta, guardado no servidor para identificar você,
+              controlar o plano (Grátis ou Premium) e liberar seus dados.
             </li>
           </ul>
         </section>
@@ -48,12 +48,14 @@ export default function Privacidade() {
             Onde os dados ficam
           </h3>
           <p className="text-muted-foreground">
-            Sem conta e no plano Grátis, tudo fica salvo apenas no seu próprio
-            aparelho (armazenamento local do navegador/aplicativo). No plano
-            Premium, jogadores, configurações e histórico ficam salvos também na
-            nuvem, no servidor do app, protegidos pelo seu login. Em qualquer
-            caso, uma cópia local é mantida no aparelho para o app abrir rápido e
-            funcionar sem internet.
+            O uso do app exige uma conta. No plano Grátis, tudo fica salvo apenas
+            no seu próprio aparelho (armazenamento local do
+            navegador/aplicativo), ligado à sua conta. No plano Premium,
+            jogadores, configurações e histórico ficam salvos também na nuvem, no
+            servidor do app, protegidos pelo seu login: o servidor só entrega os
+            dados para a própria conta que os gravou. Em qualquer caso, uma cópia
+            local é mantida no aparelho para o app abrir rápido e funcionar sem
+            internet.
           </p>
         </section>
 

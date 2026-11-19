@@ -34,7 +34,10 @@ interface AuthContextValue {
   premiumSource: PremiumSource;
   /** Somente para a área administrativa (validada no servidor). */
   isAdmin: boolean;
+  /** Sessão restaurada (login já verificado). */
   loading: boolean;
+  /** Perfil/plano ainda sendo consultado no servidor. */
+  profileLoading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -69,42 +72,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isCloud, setIsCloud] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   const loadProfile = useCallback(async (userId: string) => {
-    // Perfil (somente leitura para o próprio usuário via RLS).
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", userId)
-      .maybeSingle();
+    setProfileLoading(true);
+    try {
+      // Perfil (somente leitura para o próprio usuário via RLS).
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .maybeSingle();
 
-    let nextProfile: Profile | null = !error && data ? mapProfile(data) : null;
-    let cloud = false;
+      let nextProfile: Profile | null = !error && data ? mapProfile(data) : null;
+      let cloud = false;
 
-    if (nextProfile) {
-      // O direito à nuvem é decidido no servidor, nunca no cliente.
-      const { data: rpcResult } = await supabase.rpc("is_cloud_user");
-      cloud = rpcResult === true;
-      saveJSON(REPO_KEYS.profileCache, {
-        userId,
-        profile: nextProfile,
-        isCloud: cloud,
-        at: Date.now(),
-      } satisfies CachedProfile);
-    } else {
-      // Sem rede: usa o último perfil conhecido deste usuário.
-      const cached = loadJSON<CachedProfile | null>(
-        REPO_KEYS.profileCache,
-        null,
-      );
-      if (cached && cached.userId === userId) {
-        nextProfile = cached.profile;
-        cloud = cached.isCloud;
+      if (nextProfile) {
+        // O direito à nuvem é decidido no servidor, nunca no cliente.
+        const { data: rpcResult } = await supabase.rpc("is_cloud_user");
+        cloud = rpcResult === true;
+        saveJSON(REPO_KEYS.profileCache, {
+          userId,
+          profile: nextProfile,
+          isCloud: cloud,
+          at: Date.now(),
+        } satisfies CachedProfile);
+      } else {
+        // Sem rede: usa o último perfil conhecido deste usuário.
+        const cached = loadJSON<CachedProfile | null>(
+          REPO_KEYS.profileCache,
+          null,
+        );
+        if (cached && cached.userId === userId) {
+          nextProfile = cached.profile;
+          cloud = cached.isCloud;
+        }
       }
-    }
 
-    setProfile(nextProfile);
-    setIsCloud(cloud);
+      setProfile(nextProfile);
+      setIsCloud(cloud);
+    } finally {
+      setProfileLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -118,6 +127,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (nextSession?.user) {
           const userId = nextSession.user.id;
+          // O plano precisa ser confirmado antes de qualquer dado ser carregado.
+          setProfileLoading(true);
           // Chamadas ao cliente dentro do callback são adiadas.
           setTimeout(() => {
             if (active) void loadProfile(userId);
@@ -125,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           setProfile(null);
           setIsCloud(false);
+          setProfileLoading(false);
         }
       },
     );
@@ -155,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     removeKey(REPO_KEYS.profileCache);
     setProfile(null);
     setIsCloud(false);
+    setProfileLoading(false);
   }, []);
 
   const refreshProfile = useCallback(async () => {
@@ -178,6 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       premiumSource,
       isAdmin,
       loading,
+      profileLoading,
       signOut,
       refreshProfile,
     }),
@@ -190,6 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       premiumSource,
       isAdmin,
       loading,
+      profileLoading,
       signOut,
       refreshProfile,
     ],
