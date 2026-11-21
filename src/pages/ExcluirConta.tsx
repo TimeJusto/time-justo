@@ -1,6 +1,15 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Mail, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Database,
+  Mail,
+  ShieldCheck,
+  Trash2,
+  UserX,
+} from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
+
+const CONTACT_EMAIL = "timejusto.app@gmail.com";
 
 export default function ExcluirConta() {
   return (
@@ -17,38 +26,56 @@ export default function ExcluirConta() {
 
       <div className="space-y-5 rounded-xl border bg-card p-5 text-sm leading-relaxed">
         <section className="space-y-2">
-          <h3 className="text-sm font-bold uppercase tracking-wide">
-            Pelo próprio aplicativo
+          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+            <UserX className="h-4 w-4" />
+            Excluir a conta inteira
           </h3>
+          <p className="text-muted-foreground">
+            Pelo próprio aplicativo, com a conta aberta:
+          </p>
           <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
             <li>Abra o {APP_NAME} e entre na sua conta.</li>
-            <li>Vá em <strong>Configurações</strong>.</li>
+            <li>
+              Vá em <strong>Configurações</strong>.
+            </li>
             <li>
               Na seção <strong>Minha conta</strong>, toque em{" "}
               <strong>Excluir minha conta</strong> e confirme.
             </li>
           </ol>
           <p className="text-muted-foreground">
-            A exclusão é imediata: a conta, o perfil e todos os dados salvos na
-            nuvem (jogadores, configurações e histórico) são apagados. Esta ação
-            não pode ser desfeita.
+            Ou envie um e-mail para{" "}
+            <a
+              className="font-medium text-primary underline underline-offset-4"
+              href={`mailto:${CONTACT_EMAIL}`}
+            >
+              {CONTACT_EMAIL}
+            </a>{" "}
+            a partir do endereço cadastrado, pedindo a exclusão da conta.
           </p>
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-bold uppercase tracking-wide">
-            Por e-mail
+          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+            <Database className="h-4 w-4" />
+            Apagar só os dados (mantendo a conta)
           </h3>
           <p className="text-muted-foreground">
-            Se não conseguir entrar no app, envie um e-mail para{" "}
-            <a
+            Para apagar apenas jogadores, partidas e histórico e continuar com a
+            conta, abra <strong>Configurações</strong> e use a{" "}
+            <strong>Zona de perigo</strong> →{" "}
+            <strong>Apagar todos os dados</strong>. A conta, o e-mail e a senha
+            continuam valendo.
+          </p>
+          <p className="text-muted-foreground">
+            Detalhes em{" "}
+            <Link
               className="font-medium text-primary underline underline-offset-4"
-              href="mailto:timejusto.app@gmail.com"
+              to="/excluir-dados"
             >
-              timejusto.app@gmail.com
-            </a>{" "}
-            a partir do endereço cadastrado, pedindo a exclusão da conta. A
-            solicitação é atendida e confirmada por e-mail.
+              Excluir dados
+            </Link>
+            .
           </p>
         </section>
 
@@ -57,45 +84,63 @@ export default function ExcluirConta() {
             O que é apagado
           </h3>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>sua conta de acesso (e-mail e senha);</li>
+            <li>o e-mail e a conta de acesso (com a senha);</li>
             <li>seu perfil e a situação do plano;</li>
-            <li>jogadores, configurações e histórico salvos na nuvem;</li>
+            <li>
+              jogadores, configurações, sorteio atual, partidas e histórico;
+            </li>
+            <li>
+              a cópia desses dados na nuvem e o backup ligado à conta;
+            </li>
             <li>a cópia guardada no aparelho.</li>
           </ul>
         </section>
 
         <section className="space-y-2">
           <h3 className="text-sm font-bold uppercase tracking-wide">
-            Precisa de ajuda?
+            O que é mantido
           </h3>
-          <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+          <p className="text-muted-foreground">
+            Nada da sua conta ou do seu grupo. Registros técnicos de segurança
+            (data e hora de acesso) são apagados em até 30 dias.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
             <Mail className="h-4 w-4" />
-            <a
-              className="font-medium text-primary underline underline-offset-4"
-              href="mailto:timejusto.app@gmail.com"
-            >
-              timejusto.app@gmail.com
-            </a>
+            Prazo de atendimento
+          </h3>
+          <p className="text-muted-foreground">
+            Pelo aplicativo a exclusão é imediata. Pedidos por e-mail são
+            atendidos em até 7 dias, com confirmação por e-mail.
           </p>
         </section>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <ButtonLink to="/privacidade" />
-        <ButtonLink to="/configuracoes" back />
+        <Link
+          to="/excluir-dados"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+        >
+          <Database className="h-4 w-4" />
+          Excluir dados
+        </Link>
+        <Link
+          to="/privacidade"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+        >
+          <ShieldCheck className="h-4 w-4" />
+          Política de Privacidade
+        </Link>
+        <Link
+          to="/entrar"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Ir para o app
+        </Link>
       </div>
     </div>
-  );
-}
-
-function ButtonLink({ to, back = false }: { to: string; back?: boolean }) {
-  return (
-    <Link
-      to={to}
-      className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-    >
-      {back ? <ArrowLeft className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-      {back ? "Voltar para Configurações" : "Política de Privacidade"}
-    </Link>
   );
 }

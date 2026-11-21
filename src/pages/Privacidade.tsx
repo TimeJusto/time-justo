@@ -64,9 +64,12 @@ export default function Privacidade() {
             Compartilhamento com terceiros
           </h3>
           <p className="text-muted-foreground">
-            Seus dados não são vendidos nem compartilhados com terceiros. Quando
-            você usa "Compartilhar no WhatsApp", a imagem é gerada no seu próprio
-            aparelho e o envio é feito por você, no aplicativo que escolher.
+            Seus dados não são vendidos nem compartilhados com terceiros. Para
+            enviar o e-mail de redefinição de senha, usamos um serviço de disparo
+            de e-mails (Brevo), que recebe apenas o seu endereço de e-mail.
+            Quando você usa "Compartilhar no WhatsApp", a imagem é gerada no seu
+            próprio aparelho e o envio é feito por você, no aplicativo que
+            escolher.
           </p>
         </section>
 

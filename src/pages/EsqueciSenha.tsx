@@ -2,11 +2,39 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { MailCheck, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { APP_SITE_URL } from "@/lib/brand";
-import { authErrorMessage } from "@/lib/authMessages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+interface ResetResponse {
+  ok?: boolean;
+  sent?: boolean;
+  error?: string;
+  retryAfterSeconds?: number;
+}
+
+const GENERIC_ERROR =
+  "Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos ou escreva para timejusto.app@gmail.com.";
+
+/** Traduz a resposta do backend de envio em uma mensagem clara. */
+function sendErrorMessage(result: ResetResponse | null): string {
+  const code = result?.error;
+
+  if (code === "cooldown") {
+    const seconds = Math.max(1, result?.retryAfterSeconds ?? 60);
+    return `Aguarde ${seconds} segundos para pedir outro link para este e-mail.`;
+  }
+  if (code === "daily_limit") {
+    return "Muitos pedidos para este e-mail hoje. Tente novamente amanhã ou use o último link recebido.";
+  }
+  if (code === "provider_limit") {
+    return "O limite diário de envios de e-mail foi atingido. Tente novamente amanhã ou escreva para timejusto.app@gmail.com.";
+  }
+  if (code === "invalid_email") {
+    return "Informe um e-mail válido.";
+  }
+  return GENERIC_ERROR;
+}
 
 export default function EsqueciSenha() {
   const [email, setEmail] = useState("");
@@ -18,17 +46,26 @@ export default function EsqueciSenha() {
     event.preventDefault();
     setError(null);
     setBusy(true);
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      // Endereço fixo: não depende da URL base do serviço (que pode ser
-      // sobrescrita pela plataforma).
-      { redirectTo: `${APP_SITE_URL}/redefinir-senha` },
+
+    // O link é gerado no backend e o e-mail sai pela Brevo, em português.
+    const { data, error: invokeError } = await supabase.functions.invoke(
+      "send-password-reset",
+      { body: { email: email.trim().toLowerCase() } },
     );
+
     setBusy(false);
-    if (resetError) {
-      setError(authErrorMessage(resetError.message));
+
+    if (invokeError) {
+      setError(GENERIC_ERROR);
       return;
     }
+
+    const result = (data ?? null) as ResetResponse | null;
+    if (result && result.ok === false) {
+      setError(sendErrorMessage(result));
+      return;
+    }
+
     setSent(true);
   };
 
@@ -42,13 +79,12 @@ export default function EsqueciSenha() {
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             Se existir uma conta para <strong>{email.trim()}</strong>, enviamos um
-            link para redefinir a senha. Abra o link no mesmo aparelho para criar
-            uma nova senha.
+            link para redefinir a senha. Abra o link para criar uma nova senha.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            O envio pode levar alguns minutos. Se não chegar, aguarde cerca de 1
-            hora antes de pedir outro link: o serviço de e-mail aceita poucos
-            envios por hora.
+            O envio pode levar alguns minutos. Se não chegar, confira a caixa de
+            spam. Você pode pedir outro link após 1 minuto, até 5 pedidos por dia
+            para o mesmo e-mail.
           </p>
         </div>
         <Button asChild variant="outline" className="w-full">

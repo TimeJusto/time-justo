@@ -15,6 +15,7 @@ import CriarConta from "@/pages/CriarConta";
 import EsqueciSenha from "@/pages/EsqueciSenha";
 import RedefinirSenha from "@/pages/RedefinirSenha";
 import ExcluirConta from "@/pages/ExcluirConta";
+import ExcluirDados from "@/pages/ExcluirDados";
 import NotFound from "@/pages/NotFound";
 
 export const routers = [
@@ -31,6 +32,7 @@ export const routers = [
       { path: "privacidade", name: "privacidade", element: <Privacidade /> },
       { path: "sobre", name: "sobre", element: <Sobre /> },
       { path: "excluir-conta", name: "excluir-conta", element: <ExcluirConta /> },
+      { path: "excluir-dados", name: "excluir-dados", element: <ExcluirDados /> },
 
       /* Todo o app exige sessão válida, inclusive no plano Grátis. */
       {

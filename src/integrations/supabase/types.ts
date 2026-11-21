@@ -3423,6 +3423,27 @@ export type Database = {
         }
         Relationships: []
       }
+      password_reset_requests: {
+        Row: {
+          email_hash: string
+          last_request_at: string
+          requests: number
+          window_started_at: string
+        }
+        Insert: {
+          email_hash: string
+          last_request_at?: string
+          requests?: number
+          window_started_at?: string
+        }
+        Update: {
+          email_hash?: string
+          last_request_at?: string
+          requests?: number
+          window_started_at?: string
+        }
+        Relationships: []
+      }
       players: {
         Row: {
           confirmed: boolean
@@ -3609,7 +3630,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_10_17: {
+      messages_2026_11_17: {
         Row: {
           event: string | null
           extension: string
@@ -3642,7 +3663,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_10_18: {
+      messages_2026_11_18: {
         Row: {
           event: string | null
           extension: string
@@ -3675,7 +3696,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_10_19: {
+      messages_2026_11_19: {
         Row: {
           event: string | null
           extension: string
@@ -3708,7 +3729,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_10_20: {
+      messages_2026_11_20: {
         Row: {
           event: string | null
           extension: string
@@ -3741,7 +3762,106 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_10_21: {
+      messages_2026_11_21: {
+        Row: {
+          event: string | null
+          extension: string
+          id: string
+          inserted_at: string
+          payload: Json | null
+          private: boolean | null
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          event?: string | null
+          extension: string
+          id?: string
+          inserted_at?: string
+          payload?: Json | null
+          private?: boolean | null
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          event?: string | null
+          extension?: string
+          id?: string
+          inserted_at?: string
+          payload?: Json | null
+          private?: boolean | null
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      messages_2026_11_22: {
+        Row: {
+          event: string | null
+          extension: string
+          id: string
+          inserted_at: string
+          payload: Json | null
+          private: boolean | null
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          event?: string | null
+          extension: string
+          id?: string
+          inserted_at?: string
+          payload?: Json | null
+          private?: boolean | null
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          event?: string | null
+          extension?: string
+          id?: string
+          inserted_at?: string
+          payload?: Json | null
+          private?: boolean | null
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      messages_2026_11_23: {
+        Row: {
+          event: string | null
+          extension: string
+          id: string
+          inserted_at: string
+          payload: Json | null
+          private: boolean | null
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          event?: string | null
+          extension: string
+          id?: string
+          inserted_at?: string
+          payload?: Json | null
+          private?: boolean | null
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          event?: string | null
+          extension?: string
+          id?: string
+          inserted_at?: string
+          payload?: Json | null
+          private?: boolean | null
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      messages_2026_11_24: {
         Row: {
           event: string | null
           extension: string
