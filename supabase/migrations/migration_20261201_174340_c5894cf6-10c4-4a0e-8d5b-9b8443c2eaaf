@@ -1,0 +1,86 @@
+-- Módulo de recrutamento de testadores (tabela nova, independente).
+create table if not exists public.testadores_candidatos (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  nome text not null,
+  gmail text not null,
+  cidade text not null,
+  organiza boolean not null,
+  tamanho_grupo integer not null,
+  status text not null default 'novo'
+    check (status in ('novo','no_grupo','instalou','ativo','desistiu'))
+);
+
+create unique index if not exists testadores_candidatos_gmail_key
+  on public.testadores_candidatos (lower(gmail));
+
+alter table public.testadores_candidatos enable row level security;
+
+revoke all on public.testadores_candidatos from anon, authenticated;
+grant select, update on public.testadores_candidatos to authenticated;
+
+create policy testadores_candidatos_select_admin on public.testadores_candidatos
+  for select to authenticated using (public.is_admin());
+
+create policy testadores_candidatos_update_admin on public.testadores_candidatos
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Cadastro público (sem login) validado no servidor.
+create or replace function public.registrar_candidato_testador(
+  p_nome text,
+  p_gmail text,
+  p_cidade text,
+  p_organiza boolean,
+  p_tamanho_grupo integer
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_nome text := btrim(coalesce(p_nome, ''));
+  v_gmail text := lower(btrim(coalesce(p_gmail, '')));
+  v_cidade text := btrim(coalesce(p_cidade, ''));
+begin
+  if char_length(v_nome) < 2 or char_length(v_nome) > 120 then
+    return 'invalido';
+  end if;
+
+  if v_gmail !~ '^[a-z0-9._%+-]+@gmail\.com$' then
+    return 'invalido';
+  end if;
+
+  if char_length(v_cidade) < 2 or char_length(v_cidade) > 120 then
+    return 'invalido';
+  end if;
+
+  if p_organiza is null then
+    return 'invalido';
+  end if;
+
+  if p_tamanho_grupo is null or p_tamanho_grupo < 1 or p_tamanho_grupo > 500 then
+    return 'invalido';
+  end if;
+
+  if exists (
+    select 1 from public.testadores_candidatos
+    where lower(gmail) = v_gmail
+  ) then
+    return 'duplicado';
+  end if;
+
+  insert into public.testadores_candidatos (
+    nome, gmail, cidade, organiza, tamanho_grupo, status
+  ) values (
+    v_nome, v_gmail, v_cidade, p_organiza, p_tamanho_grupo, 'novo'
+  );
+
+  return 'ok';
+exception when unique_violation then
+  return 'duplicado';
+end;
+$$;
+
+revoke all on function public.registrar_candidato_testador(text, text, text, boolean, integer) from public;
+grant execute on function public.registrar_candidato_testador(text, text, text, boolean, integer) to anon, authenticated;

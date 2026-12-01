@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "NODE_ENV=development vite build --mode development",
-    "build:prod": "vite build",
+    "build": "NODE_ENV=development vite build --mode development && node scripts/postbuild-testar.mjs",
+    "build:prod": "vite build && node scripts/postbuild-testar.mjs",
     "check": "pnpm lint && pnpm exec tsc --noEmit",
     "lint": "eslint .",
     "preview": "vite preview",

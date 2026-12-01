@@ -3,9 +3,12 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   BadgeCheck,
+  Copy,
   Crown,
+  FlaskConical,
   Infinity as InfinityIcon,
   Loader2,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -39,7 +42,37 @@ interface GrantRow {
   created_at: string;
 }
 
-const DAY_SHORTCUTS = [7, 30, 90, 365];
+const DAY_SHORTCUTS = [7, 30, 60, 90, 365];
+
+type CandidatoStatus =
+  | "novo"
+  | "no_grupo"
+  | "instalou"
+  | "ativo"
+  | "desistiu";
+
+interface Candidato {
+  id: string;
+  created_at: string;
+  nome: string;
+  gmail: string;
+  cidade: string;
+  organiza: boolean;
+  tamanho_grupo: number;
+  status: CandidatoStatus;
+}
+
+const CANDIDATO_STATUS: Array<{ value: CandidatoStatus; label: string }> = [
+  { value: "novo", label: "Novo" },
+  { value: "no_grupo", label: "No grupo" },
+  { value: "instalou", label: "Instalou" },
+  { value: "ativo", label: "Ativo" },
+  { value: "desistiu", label: "Desistiu" },
+];
+
+function candidatoStatusLabel(status: CandidatoStatus): string {
+  return CANDIDATO_STATUS.find((item) => item.value === status)?.label ?? status;
+}
 
 function adminErrorMessage(message: string): string {
   if (message.includes("last_admin")) {
@@ -76,6 +109,13 @@ export default function Admin() {
   const [grants, setGrants] = useState<GrantRow[]>([]);
   const [busy, setBusy] = useState(false);
 
+  const [candidatos, setCandidatos] = useState<Candidato[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"todos" | CandidatoStatus>(
+    "todos",
+  );
+  const [loadingCandidatos, setLoadingCandidatos] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
   const loadUsers = useCallback(async (search: string): Promise<AdminUser[]> => {
     const term = search.trim();
     const { data, error } = await supabase.rpc(
@@ -105,10 +145,54 @@ export default function Admin() {
     setGrants((data ?? []) as unknown as GrantRow[]);
   }, []);
 
+  const loadCandidatos = useCallback(async () => {
+    setLoadingCandidatos(true);
+    const { data, error } = await supabase
+      .from("testadores_candidatos")
+      .select("*")
+      .order("created_at", { ascending: false });
+    setLoadingCandidatos(false);
+    if (error) {
+      toast.error(adminErrorMessage(error.message));
+      return;
+    }
+    setCandidatos((data ?? []) as unknown as Candidato[]);
+  }, []);
+
+  const changeCandidatoStatus = async (
+    id: string,
+    status: CandidatoStatus,
+  ) => {
+    setUpdatingId(id);
+    const { error } = await supabase
+      .from("testadores_candidatos")
+      .update({ status })
+      .eq("id", id);
+    setUpdatingId(null);
+    if (error) {
+      toast.error(adminErrorMessage(error.message));
+      return;
+    }
+    setCandidatos((rows) =>
+      rows.map((row) => (row.id === id ? { ...row, status } : row)),
+    );
+    toast.success(`Status alterado para "${candidatoStatusLabel(status)}".`);
+  };
+
+  const copyGmail = async (gmail: string) => {
+    try {
+      await navigator.clipboard.writeText(gmail);
+      toast.success("Gmail copiado.");
+    } catch {
+      toast.error("Não foi possível copiar o Gmail.");
+    }
+  };
+
   useEffect(() => {
     if (loading || !isAdmin) return;
     void loadUsers("");
-  }, [loading, isAdmin, loadUsers]);
+    void loadCandidatos();
+  }, [loading, isAdmin, loadUsers, loadCandidatos]);
 
   useEffect(() => {
     if (selected) void loadGrants(selected.id);
@@ -428,6 +512,152 @@ export default function Admin() {
           </p>
         </div>
       ) : null}
+
+      <CandidatosSection
+        candidatos={candidatos}
+        statusFilter={statusFilter}
+        onFilter={setStatusFilter}
+        loading={loadingCandidatos}
+        updatingId={updatingId}
+        onRefresh={() => void loadCandidatos()}
+        onChangeStatus={(id, status) => void changeCandidatoStatus(id, status)}
+        onCopyGmail={(gmail) => void copyGmail(gmail)}
+      />
+    </div>
+  );
+}
+
+interface CandidatosSectionProps {
+  candidatos: Candidato[];
+  statusFilter: "todos" | CandidatoStatus;
+  onFilter: (value: "todos" | CandidatoStatus) => void;
+  loading: boolean;
+  updatingId: string | null;
+  onRefresh: () => void;
+  onChangeStatus: (id: string, status: CandidatoStatus) => void;
+  onCopyGmail: (gmail: string) => void;
+}
+
+/** Candidatos ao teste na Play Store. Visível apenas para admin (RLS). */
+function CandidatosSection({
+  candidatos,
+  statusFilter,
+  onFilter,
+  loading,
+  updatingId,
+  onRefresh,
+  onChangeStatus,
+  onCopyGmail,
+}: CandidatosSectionProps) {
+  const filtrados =
+    statusFilter === "todos"
+      ? candidatos
+      : candidatos.filter((row) => row.status === statusFilter);
+
+  const countByStatus = (status: CandidatoStatus) =>
+    candidatos.filter((row) => row.status === status).length;
+
+  return (
+    <div className="rounded-xl border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+        <span className="flex flex-1 items-center gap-2 text-sm font-bold uppercase tracking-wide">
+          <FlaskConical className="h-4 w-4" />
+          Candidatos a testador ({candidatos.length})
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={loading}
+          onClick={onRefresh}
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          Atualizar
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5 border-b px-4 py-2">
+        <Button
+          size="sm"
+          variant={statusFilter === "todos" ? "default" : "outline"}
+          onClick={() => onFilter("todos")}
+        >
+          Todos ({candidatos.length})
+        </Button>
+        {CANDIDATO_STATUS.map((option) => (
+          <Button
+            key={option.value}
+            size="sm"
+            variant={statusFilter === option.value ? "default" : "outline"}
+            onClick={() => onFilter(option.value)}
+          >
+            {option.label} ({countByStatus(option.value)})
+          </Button>
+        ))}
+      </div>
+
+      <div className="divide-y divide-border">
+        {loading && candidatos.length === 0 ? (
+          <p className="flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Carregando candidatos...
+          </p>
+        ) : filtrados.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">
+            Nenhum candidato nesta situação.
+          </p>
+        ) : (
+          filtrados.map((candidato) => (
+            <div key={candidato.id} className="space-y-2 px-4 py-3">
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-foreground">{candidato.nome}</p>
+                  <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                    <span className="break-all">{candidato.gmail}</span>
+                    <button
+                      type="button"
+                      onClick={() => onCopyGmail(candidato.gmail)}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-primary hover:bg-accent"
+                    >
+                      <Copy className="h-3 w-3" />
+                      Copiar
+                    </button>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {candidato.cidade} · organiza:{" "}
+                    {candidato.organiza ? "Sim" : "Não"} · grupo:{" "}
+                    {candidato.tamanho_grupo} ·{" "}
+                    {formatDateBR(new Date(candidato.created_at))}
+                  </p>
+                </div>
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-foreground">
+                  {candidatoStatusLabel(candidato.status)}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {CANDIDATO_STATUS.map((option) => (
+                  <Button
+                    key={option.value}
+                    size="sm"
+                    variant={
+                      candidato.status === option.value ? "default" : "outline"
+                    }
+                    disabled={updatingId === candidato.id}
+                    onClick={() => onChangeStatus(candidato.id, option.value)}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+        Só administradores veem esta lista. Os dados chegam pelo formulário
+        público em /testar.
+      </p>
     </div>
   );
 }

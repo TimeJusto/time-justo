@@ -1,0 +1,3 @@
+-- Remove o cadastro de teste criado agora na verificação do formulário público.
+delete from public.testadores_candidatos
+where gmail = 'teste.interno.timejusto@gmail.com';

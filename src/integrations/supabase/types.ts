@@ -3537,6 +3537,39 @@ export type Database = {
         }
         Relationships: []
       }
+      testadores_candidatos: {
+        Row: {
+          cidade: string
+          created_at: string
+          gmail: string
+          id: string
+          nome: string
+          organiza: boolean
+          status: string
+          tamanho_grupo: number
+        }
+        Insert: {
+          cidade: string
+          created_at?: string
+          gmail: string
+          id?: string
+          nome: string
+          organiza: boolean
+          status?: string
+          tamanho_grupo: number
+        }
+        Update: {
+          cidade?: string
+          created_at?: string
+          gmail?: string
+          id?: string
+          nome?: string
+          organiza?: boolean
+          status?: string
+          tamanho_grupo?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -3587,6 +3620,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      registrar_candidato_testador: {
+        Args: {
+          p_cidade: string
+          p_gmail: string
+          p_nome: string
+          p_organiza: boolean
+          p_tamanho_grupo: number
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
@@ -3630,7 +3673,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_17: {
+      messages_2026_11_28: {
         Row: {
           event: string | null
           extension: string
@@ -3663,7 +3706,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_18: {
+      messages_2026_11_29: {
         Row: {
           event: string | null
           extension: string
@@ -3696,7 +3739,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_19: {
+      messages_2026_11_30: {
         Row: {
           event: string | null
           extension: string
@@ -3729,7 +3772,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_20: {
+      messages_2026_12_01: {
         Row: {
           event: string | null
           extension: string
@@ -3762,7 +3805,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_21: {
+      messages_2026_12_02: {
         Row: {
           event: string | null
           extension: string
@@ -3795,7 +3838,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_22: {
+      messages_2026_12_03: {
         Row: {
           event: string | null
           extension: string
@@ -3828,40 +3871,7 @@ export type Database = {
         }
         Relationships: []
       }
-      messages_2026_11_23: {
-        Row: {
-          event: string | null
-          extension: string
-          id: string
-          inserted_at: string
-          payload: Json | null
-          private: boolean | null
-          topic: string
-          updated_at: string
-        }
-        Insert: {
-          event?: string | null
-          extension: string
-          id?: string
-          inserted_at?: string
-          payload?: Json | null
-          private?: boolean | null
-          topic: string
-          updated_at?: string
-        }
-        Update: {
-          event?: string | null
-          extension?: string
-          id?: string
-          inserted_at?: string
-          payload?: Json | null
-          private?: boolean | null
-          topic?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      messages_2026_11_24: {
+      messages_2026_12_04: {
         Row: {
           event: string | null
           extension: string

@@ -1,4 +1,4 @@
-import { Lightbulb, Mail, MessageCircle } from "lucide-react";
+import { Lightbulb, Mail } from "lucide-react";
 import { APP_VERSION } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,7 +14,7 @@ interface SuggestionDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** Envio de sugestão por e-mail ou pelo WhatsApp. */
+/** Envio de sugestão por e-mail. */
 export function SuggestionDialog({
   open,
   onOpenChange,
@@ -28,12 +28,6 @@ export function SuggestionDialog({
     onOpenChange(false);
   };
 
-  const handleWhatsApp = () => {
-    const text = encodeURIComponent("Sugestão para o Time Justo:");
-    window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
-    onOpenChange(false);
-  };
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
@@ -43,7 +37,7 @@ export function SuggestionDialog({
             Enviar sugestão
           </DialogTitle>
           <DialogDescription>
-            Escolha por onde enviar sua sugestão para o Time Justo.
+            Envie sua sugestão por e-mail para o Time Justo.
           </DialogDescription>
         </DialogHeader>
 
@@ -51,10 +45,6 @@ export function SuggestionDialog({
           <Button onClick={handleEmail}>
             <Mail className="h-4 w-4" />
             Por e-mail
-          </Button>
-          <Button variant="outline" onClick={handleWhatsApp}>
-            <MessageCircle className="h-4 w-4" />
-            Pelo WhatsApp
           </Button>
         </div>
       </DialogContent>
