@@ -9,7 +9,7 @@ import {
   Shuffle,
   Users,
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -40,7 +40,10 @@ const NAV_ITEMS: NavItem[] = [
 export function Layout() {
   const { settings, effectiveSettings, dataReady } = useApp();
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const groupName = settings.groupName?.trim() || DEFAULT_GROUP_NAME;
+  // A página pública de recrutamento mostra o app, não o grupo.
+  const headerTitle = pathname === "/testar" ? APP_NAME : groupName;
   const groupLogo = effectiveSettings.groupLogo ?? APP_LOGO;
   const [suggestionOpen, setSuggestionOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -81,10 +84,10 @@ export function Layout() {
               src={groupLogo}
               size={46}
               className="bg-transparent ring-2 ring-white/25"
-              alt={`Logo de ${groupName}`}
+              alt={`Logo de ${headerTitle}`}
             />
             <h1 className="min-w-0 truncate text-center text-xl font-bold tracking-wide sm:text-2xl">
-              {groupName}
+              {headerTitle}
             </h1>
           </div>
         </div>

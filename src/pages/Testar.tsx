@@ -35,7 +35,7 @@ export default function Testar() {
   const [tamanho, setTamanho] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [result, setResult] = useState<"sent" | "existing" | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,7 +85,8 @@ export default function Testar() {
     }
 
     if (data === "duplicado") {
-      setError("Este e-mail já está na lista de testadores.");
+      // Não grava de novo: mostra os passos para quem já está na lista.
+      setResult("existing");
       return;
     }
     if (data !== "ok") {
@@ -93,7 +94,7 @@ export default function Testar() {
       return;
     }
 
-    setSent(true);
+    setResult("sent");
     toast.success("Cadastro enviado. Agora faça os dois passos.");
   };
 
@@ -123,11 +124,13 @@ export default function Testar() {
         ))}
       </div>
 
-      {sent ? (
+      {result ? (
         <div className="space-y-4 rounded-xl border bg-card p-5">
           <div className="flex items-center gap-2 font-semibold text-foreground">
             <CheckCircle2 className="h-5 w-5 text-success" />
-            Cadastro enviado
+            {result === "existing"
+              ? "Você já está cadastrado! Faça os 2 passos abaixo"
+              : "Cadastro enviado"}
           </div>
           <p className="text-sm text-muted-foreground">
             Agora faça os dois passos abaixo. Leva menos de 2 minutos.
@@ -150,7 +153,9 @@ export default function Testar() {
 
           <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm font-medium text-foreground">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            Use o mesmo e-mail da conta Google nos dois passos.
+            {result === "existing"
+              ? "Use o mesmo e-mail nos dois passos."
+              : "Use o mesmo e-mail da conta Google nos dois passos."}
           </p>
         </div>
       ) : (
