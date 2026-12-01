@@ -182,9 +182,9 @@ export default function Admin() {
   const copyGmail = async (gmail: string) => {
     try {
       await navigator.clipboard.writeText(gmail);
-      toast.success("Gmail copiado.");
+      toast.success("E-mail copiado.");
     } catch {
-      toast.error("Não foi possível copiar o Gmail.");
+      toast.error("Não foi possível copiar o e-mail.");
     }
   };
 
@@ -612,7 +612,12 @@ function CandidatosSection({
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-foreground">{candidato.nome}</p>
                   <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                    <span className="break-all">{candidato.gmail}</span>
+                    <span className="break-all">
+                      <span className="font-medium text-foreground">
+                        E-mail:{" "}
+                      </span>
+                      {candidato.gmail}
+                    </span>
                     <button
                       type="button"
                       onClick={() => onCopyGmail(candidato.gmail)}

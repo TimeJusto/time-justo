@@ -1,0 +1,61 @@
+-- Aceita qualquer e-mail válido (Gmail, Hotmail, Outlook etc.).
+-- Mantém a mesma assinatura, os mesmos retornos e a checagem de e-mail repetido.
+create or replace function public.registrar_candidato_testador(
+  p_nome text,
+  p_gmail text,
+  p_cidade text,
+  p_organiza boolean,
+  p_tamanho_grupo integer
+)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_nome text := btrim(coalesce(p_nome, ''));
+  v_gmail text := lower(btrim(coalesce(p_gmail, '')));
+  v_cidade text := btrim(coalesce(p_cidade, ''));
+begin
+  if char_length(v_nome) < 2 or char_length(v_nome) > 120 then
+    return 'invalido';
+  end if;
+
+  if char_length(v_gmail) > 254
+     or v_gmail !~ '^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$' then
+    return 'invalido';
+  end if;
+
+  if char_length(v_cidade) < 2 or char_length(v_cidade) > 120 then
+    return 'invalido';
+  end if;
+
+  if p_organiza is null then
+    return 'invalido';
+  end if;
+
+  if p_tamanho_grupo is null or p_tamanho_grupo < 1 or p_tamanho_grupo > 500 then
+    return 'invalido';
+  end if;
+
+  if exists (
+    select 1 from public.testadores_candidatos
+    where lower(gmail) = v_gmail
+  ) then
+    return 'duplicado';
+  end if;
+
+  insert into public.testadores_candidatos (
+    nome, gmail, cidade, organiza, tamanho_grupo, status
+  ) values (
+    v_nome, v_gmail, v_cidade, p_organiza, p_tamanho_grupo, 'novo'
+  );
+
+  return 'ok';
+exception when unique_violation then
+  return 'duplicado';
+end;
+$$;
+
+revoke all on function public.registrar_candidato_testador(text, text, text, boolean, integer) from public;
+grant execute on function public.registrar_candidato_testador(text, text, text, boolean, integer) to anon, authenticated;

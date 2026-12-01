@@ -17,10 +17,10 @@ import { Label } from "@/components/ui/label";
 
 const GROUP_URL = "https://groups.google.com/g/time-justo-testadores";
 const PLAY_URL = "https://play.google.com/apps/testing/com.timejusto.app";
-const GMAIL_PATTERN = /^[^\s@]+@gmail\.com$/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 const STEPS = [
-  "Entre no grupo de testadores com seu Gmail.",
+  "Entre no grupo de testadores com o e-mail da conta Google.",
   "Instale pela Play Store pelo link de teste.",
   "Use nos seus jogos por 14 dias e mande feedback pela Play Store.",
 ];
@@ -45,8 +45,8 @@ export default function Testar() {
       setError("Informe seu nome.");
       return;
     }
-    if (!GMAIL_PATTERN.test(gmail.trim())) {
-      setError("Use um endereço @gmail.com.");
+    if (!EMAIL_PATTERN.test(gmail.trim())) {
+      setError("Use um e-mail válido.");
       return;
     }
     if (cidade.trim().length < 2) {
@@ -85,7 +85,7 @@ export default function Testar() {
     }
 
     if (data === "duplicado") {
-      setError("Este Gmail já está na lista de testadores.");
+      setError("Este e-mail já está na lista de testadores.");
       return;
     }
     if (data !== "ok") {
@@ -150,7 +150,7 @@ export default function Testar() {
 
           <p className="flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-sm font-medium text-foreground">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            Use o mesmo Gmail nos dois passos.
+            Use o mesmo e-mail da conta Google nos dois passos.
           </p>
         </div>
       ) : (
@@ -177,7 +177,9 @@ export default function Testar() {
           </div>
 
           <div className="grid gap-2">
-            <Label htmlFor="testar-gmail">Gmail</Label>
+            <Label htmlFor="testar-gmail">
+              E-mail da sua conta Google (o mesmo da Play Store)
+            </Label>
             <Input
               id="testar-gmail"
               type="email"
@@ -186,12 +188,12 @@ export default function Testar() {
               onChange={(e) => setGmail(e.target.value)}
               autoComplete="email"
               maxLength={254}
-              placeholder="seuemail@gmail.com"
+              placeholder="voce@email.com"
               required
             />
             <p className="text-xs text-muted-foreground">
-              Precisa ser uma conta @gmail.com, a mesma usada no grupo e na Play
-              Store.
+              Use o e-mail que aparece na Play Store do seu celular. Hotmail ou
+              Outlook só funcionam se estiverem ligados a uma conta Google.
             </p>
           </div>
 
@@ -259,8 +261,8 @@ export default function Testar() {
       )}
 
       <p className="text-center text-xs text-muted-foreground">
-        Ao enviar, guardamos nome, Gmail, cidade e tamanho do grupo apenas para
-        organizar o teste. Para apagar seus dados, escreva para
+        Ao enviar, guardamos nome, e-mail, cidade e tamanho do grupo apenas
+        para organizar o teste. Para apagar seus dados, escreva para
         timejusto.app@gmail.com.
       </p>
     </div>

@@ -1,0 +1,3 @@
+-- Remove os dois cadastros de teste criados agora na verificação.
+delete from public.testadores_candidatos
+where gmail in ('teste.interno@hotmail.com', 'teste.interno@outlook.com');
