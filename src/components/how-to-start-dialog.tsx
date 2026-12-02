@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,25 @@ interface HowToStartDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const STEPS = [
-  "Defina quantos times e quantos jogadores por time em Configurações.",
-  "Cadastre os jogadores com estrelas e posição.",
-  "Marque quem vai jogar no Elenco do Dia e toque em Sortear.",
+const STEPS: ReactNode[] = [
+  <>
+    Na aba <strong>Configurações</strong>, defina quantos times e quantos
+    jogadores por time.
+  </>,
+  <>
+    Na aba <strong>Cadastro</strong>, cadastre os jogadores com estrelas e
+    posição.
+  </>,
+  <>
+    Na aba <strong>Elenco do Dia</strong>, marque quem vai jogar hoje.
+  </>,
+  <>
+    Na aba <strong>Times</strong>, toque em <strong>Sortear times</strong> e
+    compartilhe no WhatsApp.
+  </>,
+  <>
+    Na aba <strong>Histórico</strong>, veja os sorteios anteriores.
+  </>,
 ];
 
 /** Guia curto de boas-vindas (mostrado no primeiro acesso e pelo menu). */
@@ -36,13 +52,13 @@ export function HowToStartDialog({
             Como começar
           </DialogTitle>
           <DialogDescription>
-            Três passos para o primeiro sorteio.
+            Cinco passos, na ordem das abas do app.
           </DialogDescription>
         </DialogHeader>
 
         <ol className="space-y-3">
           {STEPS.map((step, index) => (
-            <li key={step} className="flex gap-3 text-sm">
+            <li key={index} className="flex gap-3 text-sm">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
                 {index + 1}
               </span>

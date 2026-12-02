@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { LogIn } from "lucide-react";
+import { LogIn, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { authErrorMessage } from "@/lib/authMessages";
@@ -38,15 +38,42 @@ export default function Entrar() {
 
   return (
     <div className="mx-auto max-w-md space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-foreground">Entrar</h2>
-        <p className="text-sm text-muted-foreground">
-          Entre para acessar o seu grupo. A conta guarda o cadastro, as
-          configurações e o histórico.
+      {/* Ação principal: criar conta */}
+      <div className="space-y-2">
+        <Button
+          asChild
+          className="h-14 w-full text-base font-bold shadow-md [&_svg]:size-5"
+        >
+          <Link to="/criar-conta">
+            <UserPlus className="h-5 w-5" />
+            Criar conta grátis
+          </Link>
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          Leva menos de um minuto. Você começa com 3 partidas Premium grátis.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border bg-card p-5">
+      <div className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Já tenho conta
+        </span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-xl border bg-card p-5"
+      >
+        <div>
+          <h2 className="text-lg font-bold text-foreground">Entrar</h2>
+          <p className="text-xs text-muted-foreground">
+            Entre para acessar o cadastro, as configurações e o histórico do
+            grupo.
+          </p>
+        </div>
+
         <div className="grid gap-2">
           <Label htmlFor="login-email">E-mail</Label>
           <Input
@@ -79,25 +106,23 @@ export default function Entrar() {
           </p>
         ) : null}
 
-        <Button type="submit" className="w-full" disabled={busy}>
+        <Button
+          type="submit"
+          variant="outline"
+          className="w-full"
+          disabled={busy}
+        >
           <LogIn className="h-4 w-4" />
           {busy ? "Entrando..." : "Entrar"}
         </Button>
 
-        <div className="flex flex-col gap-1 text-sm">
-          <Link className="text-primary underline-offset-4 hover:underline" to="/esqueci-senha">
-            Esqueci minha senha
-          </Link>
-          <Link className="text-primary underline-offset-4 hover:underline" to="/criar-conta">
-            Ainda não tem conta? Criar conta
-          </Link>
-        </div>
+        <Link
+          className="block text-sm text-primary underline-offset-4 hover:underline"
+          to="/esqueci-senha"
+        >
+          Esqueci minha senha
+        </Link>
       </form>
-
-      <p className="text-center text-xs text-muted-foreground">
-        Ainda não tem conta? Crie em menos de um minuto e comece com 3 partidas
-        Premium grátis.
-      </p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { MailCheck, UserPlus } from "lucide-react";
+import { Eye, EyeOff, MailCheck, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { authErrorMessage } from "@/lib/authMessages";
@@ -14,7 +14,7 @@ export default function CriarConta() {
   const { user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -27,10 +27,6 @@ export default function CriarConta() {
 
     if (password.length < 6) {
       setError("A senha precisa ter pelo menos 6 caracteres.");
-      return;
-    }
-    if (password !== confirm) {
-      setError("As senhas não conferem.");
       return;
     }
 
@@ -47,8 +43,9 @@ export default function CriarConta() {
       return;
     }
 
+    // Com a confirmação de e-mail desligada, a conta já entra direto no app.
     if (data.session) {
-      toast.success("Conta criada com sucesso.");
+      toast.success("Conta criada. Bom jogo!");
       navigate("/configuracoes");
       return;
     }
@@ -66,10 +63,12 @@ export default function CriarConta() {
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             Enviamos um link de confirmação para <strong>{email.trim()}</strong>.
-            Abra o link para ativar a conta e depois entre com seu e-mail e senha.
+            Abra o link para ativar a conta e depois entre com seu e-mail e
+            senha.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Não recebeu? Verifique a caixa de spam ou tente criar a conta novamente.
+            Não recebeu? Verifique a caixa de spam ou tente criar a conta
+            novamente.
           </p>
         </div>
         <Button asChild variant="outline" className="w-full">
@@ -84,12 +83,15 @@ export default function CriarConta() {
       <div>
         <h2 className="text-2xl font-bold text-foreground">Criar conta</h2>
         <p className="text-sm text-muted-foreground">
-          A conta guarda o cadastro, as configurações e o histórico do grupo.
-          Você começa com 3 partidas Premium grátis.
+          Só e-mail e senha. A conta guarda o cadastro, as configurações e o
+          histórico do grupo.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border bg-card p-5">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-xl border bg-card p-5"
+      >
         <div className="grid gap-2">
           <Label htmlFor="signup-email">E-mail</Label>
           <Input
@@ -105,30 +107,32 @@ export default function CriarConta() {
 
         <div className="grid gap-2">
           <Label htmlFor="signup-password">Senha</Label>
-          <Input
-            id="signup-password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Mínimo de 6 caracteres"
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="signup-confirm">Confirmar senha</Label>
-          <Input
-            id="signup-confirm"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={6}
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            placeholder="Repita a senha"
-          />
+          <div className="relative">
+            <Input
+              id="signup-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Mínimo de 6 caracteres"
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
 
         {error ? (
@@ -137,16 +141,16 @@ export default function CriarConta() {
           </p>
         ) : null}
 
-        <Button type="submit" className="w-full" disabled={busy}>
+        <Button type="submit" className="h-12 w-full" disabled={busy}>
           <UserPlus className="h-4 w-4" />
-          {busy ? "Criando..." : "Criar conta"}
+          {busy ? "Criando..." : "Criar conta grátis"}
         </Button>
 
         <Link
           className="block text-sm text-primary underline-offset-4 hover:underline"
           to="/entrar"
         >
-          Já tenho conta
+          Já tenho conta – Entrar
         </Link>
       </form>
     </div>

@@ -28,11 +28,13 @@ interface NavItem {
   icon: LucideIcon;
 }
 
+// Ordem de uso: configuração, cadastro, elenco, times e histórico.
+// "Como usar" e "Enviar sugestão" entram no fim da navegação.
 const NAV_ITEMS: NavItem[] = [
+  { to: "/configuracoes", label: "Configurações", icon: Settings },
   { to: "/cadastro", label: "Cadastro", icon: Users },
   { to: "/elenco", label: "Elenco do Dia", icon: ClipboardList },
   { to: "/times", label: "Times", icon: Shuffle },
-  { to: "/configuracoes", label: "Configurações", icon: Settings },
   { to: "/historico", label: "Histórico", icon: History },
 ];
 
