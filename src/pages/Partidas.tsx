@@ -12,17 +12,13 @@ import type { DayMatch } from "@/types";
 import { useApp } from "@/context/AppContext";
 import { sortTeamsByNumber } from "@/lib/normalize";
 import { formatDateBR } from "@/lib/format";
-import {
-  buildMatchesShareText,
-  buildScorers,
-  buildStandings,
-  matchesWhatsAppUrl,
-} from "@/lib/dayMatches";
+import { buildScorers, buildStandings } from "@/lib/dayMatches";
 import { teamName } from "@/lib/teamName";
 import { Button } from "@/components/ui/button";
 import { MatchDialog } from "@/components/match-dialog";
 import { MatchList, ScorersList, StandingsTable } from "@/components/day-summary";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { TableShareDialog } from "@/components/table-share-dialog";
 
 function LockedCard({
   title,
@@ -60,11 +56,14 @@ export default function Partidas() {
     saveDayMatches,
     isPremium,
     showPremiumNotice,
+    settings,
+    effectiveSettings,
   } = useApp();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<DayMatch | null>(null);
   const [deleting, setDeleting] = useState<DayMatch | null>(null);
+  const [tableShareOpen, setTableShareOpen] = useState(false);
 
   const teams = useMemo(
     () => sortTeamsByNumber(currentDraw?.teams ?? []),
@@ -119,14 +118,7 @@ export default function Partidas() {
       showPremiumNotice("matches");
       return;
     }
-
-    const text = buildMatchesShareText({
-      dateLabel,
-      matches: dayMatches,
-      standings,
-      scorers,
-    });
-    window.open(matchesWhatsAppUrl(text), "_blank", "noopener,noreferrer");
+    setTableShareOpen(true);
   };
 
   if (!currentDraw) {
@@ -233,6 +225,19 @@ export default function Partidas() {
         allowAuthors={isPremium}
         onSave={handleSave}
       />
+
+      {isPremium ? (
+        <TableShareDialog
+          open={tableShareOpen}
+          onOpenChange={setTableShareOpen}
+          groupName={settings.groupName}
+          groupLogo={effectiveSettings.groupLogo}
+          dateLabel={dateLabel}
+          matches={dayMatches}
+          standings={standings}
+          scorers={scorers}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={deleting !== null}

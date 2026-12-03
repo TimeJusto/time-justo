@@ -123,14 +123,6 @@ export default function Times() {
             COMPARTILHAR NO WHATSAPP
           </Button>
         ) : null}
-        {canShare ? (
-          <Button size="lg" variant="outline" asChild>
-            <Link to="/partidas">
-              <Trophy className="h-5 w-5" />
-              Partidas do dia
-            </Link>
-          </Button>
-        ) : null}
         {currentDraw?.babaNumber != null ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-success-light px-3 py-1.5 text-sm font-semibold text-success">
             <CheckCircle2 className="h-4 w-4" />
@@ -176,16 +168,26 @@ export default function Times() {
       ) : null}
 
       {currentDraw ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {teams.map((team) => (
-              <TeamCard key={teamCardKey(team)} team={team} />
-            ))}
-          </div>
-          {validation ? (
-            <div className="h-fit">
-              <ValidationPanel validation={validation} />
+        <div className="space-y-4">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {teams.map((team) => (
+                <TeamCard key={teamCardKey(team)} team={team} />
+              ))}
             </div>
+            {validation ? (
+              <div className="h-fit">
+                <ValidationPanel validation={validation} />
+              </div>
+            ) : null}
+          </div>
+          {canShare ? (
+            <Button size="lg" className="w-full text-base" asChild>
+              <Link to="/partidas">
+                <Trophy className="h-5 w-5" />
+                Partidas do dia
+              </Link>
+            </Button>
           ) : null}
         </div>
       ) : (

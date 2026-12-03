@@ -1,9 +1,17 @@
-import type { DrawTeam } from "@/types";
+import type { DayMatch, DrawTeam } from "@/types";
 import { sortTeamPlayers, sortTeamsByNumber } from "@/lib/normalize";
 import { formatEsquema } from "@/lib/format";
 import { headerTextColor, teamColor } from "@/lib/teamColors";
-import { APP_LOGO, APP_NAME, APP_STORE_TEXT, APP_TAGLINE, withStoreLine } from "@/lib/brand";
-import { teamLetter } from "@/lib/teamName";
+import {
+  APP_LOGO,
+  APP_NAME,
+  APP_STORE_TEXT,
+  APP_TAGLINE,
+  STORE_URL,
+  withStoreLine,
+} from "@/lib/brand";
+import { teamLetter, teamName } from "@/lib/teamName";
+import type { ScorerRow, TeamStanding } from "@/lib/dayMatches";
 import { downloadBlob, loadImage } from "@/lib/imageUtils";
 
 const FONT_STACK =
@@ -339,6 +347,350 @@ export async function generateShareImage(
     : safeFileName(input.groupName);
 
   return { blob, fileName: `${appSlug}-${scopeSlug}${stamp}.png` };
+}
+
+
+export interface TableImageInput {
+  groupName: string;
+  groupLogo: string | null;
+  dateLabel: string;
+  matches: DayMatch[];
+  standings: TeamStanding[];
+  scorers: ScorerRow[];
+}
+
+/**
+ * Imagem do dia: placares, classificação e artilharia no mesmo estilo da
+ * imagem dos times (cores, cards e faixa da marca no rodapé).
+ */
+export async function generateTableImage(
+  input: TableImageInput,
+): Promise<ShareImageResult> {
+  const PAD = 44;
+  const W = 1000;
+  const CONTENT_W = W - PAD * 2;
+  const HEADER_H = 170;
+  const SECTION_TITLE_H = 46;
+  const SCORE_ROW_H = 54;
+  const TABLE_HEADER_H = 50;
+  const TABLE_ROW_H = 46;
+  const SCORER_ROW_H = 46;
+  const SECTION_GAP = 26;
+  const FOOTER_H = 152;
+  const CARD_RADIUS = 18;
+
+  const scoreRows = Math.max(1, input.matches.length);
+  const scorerRows = Math.max(1, input.scorers.length);
+  const scoresCardH = 20 + scoreRows * SCORE_ROW_H;
+  const tableCardH = TABLE_HEADER_H + input.standings.length * TABLE_ROW_H;
+  const scorersCardH = 20 + scorerRows * SCORER_ROW_H;
+
+  const H =
+    PAD +
+    HEADER_H +
+    SECTION_TITLE_H +
+    scoresCardH +
+    SECTION_GAP +
+    SECTION_TITLE_H +
+    tableCardH +
+    SECTION_GAP +
+    SECTION_TITLE_H +
+    scorersCardH +
+    SECTION_GAP +
+    FOOTER_H;
+
+  const [groupImg, appImg] = await Promise.all([
+    input.groupLogo ? loadImage(input.groupLogo) : Promise.resolve(null),
+    loadImage(APP_LOGO),
+  ]);
+  const headerImg = groupImg ?? appImg;
+
+  // Dias com muitas partidas: reduz a escala para caber no limite do canvas.
+  const scale = Math.max(
+    1,
+    Math.min(RENDER_SCALE, Math.sqrt(16_000_000 / (W * H))),
+  );
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Não foi possível gerar a imagem.");
+
+  ctx.scale(scale, scale);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.textBaseline = "alphabetic";
+
+  const card = (x: number, y: number, w: number, h: number) => {
+    roundRect(ctx, x, y, w, h, CARD_RADIUS);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = "#E1E7E3";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
+
+  const sectionTitle = (text: string, y: number) => {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#5B6B63";
+    ctx.font = font("bold", 24);
+    ctx.fillText(text, PAD, y + 26);
+  };
+
+  const divider = (x: number, y: number, width: number) => {
+    ctx.strokeStyle = "#EDF1EE";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + width, y);
+    ctx.stroke();
+  };
+
+  // Fundo
+  ctx.fillStyle = "#F7F8F7";
+  ctx.fillRect(0, 0, W, H);
+
+  // Cabeçalho: logo do grupo e título do dia
+  if (headerImg) drawCircularImage(ctx, headerImg, PAD + 58, PAD + 70, 58);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#243F35";
+  const titleFit = fitText(
+    ctx,
+    "Partidas do dia",
+    W - (PAD + 142) - PAD,
+    48,
+    "bold",
+    30,
+  );
+  ctx.font = titleFit.font;
+  ctx.fillText(titleFit.text, PAD + 142, PAD + 62);
+
+  ctx.fillStyle = "#5B6B63";
+  ctx.font = font(500, 26);
+  const subtitle = [input.groupName, input.dateLabel]
+    .filter((value) => Boolean(value))
+    .join(" • ");
+  const subtitleFit = fitText(
+    ctx,
+    subtitle,
+    W - (PAD + 142) - PAD,
+    26,
+    500,
+    18,
+  );
+  ctx.font = subtitleFit.font;
+  ctx.fillText(subtitleFit.text, PAD + 142, PAD + 104);
+
+  let y = PAD + HEADER_H;
+
+  // Placares
+  sectionTitle("PLACARES", y);
+  y += SECTION_TITLE_H;
+  card(PAD, y, CONTENT_W, scoresCardH);
+  let rowY = y + 20;
+
+  if (input.matches.length === 0) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#5B6B63";
+    ctx.font = font(500, 26);
+    ctx.fillText("Nenhuma partida registrada.", PAD + 22, rowY + 36);
+  } else {
+    input.matches.forEach((match, index) => {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#5B6B63";
+      ctx.font = font(500, 22);
+      ctx.fillText(`Jogo ${index + 1}`, PAD + 22, rowY + 35);
+
+      const score = `${teamName(match.homeTeam)}  ${match.homeScore} x ${match.awayScore}  ${teamName(match.awayTeam)}`;
+      const scoreFit = fitText(ctx, score, CONTENT_W - 190, 30, "bold", 22);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#243F35";
+      ctx.font = scoreFit.font;
+      ctx.fillText(scoreFit.text, PAD + 150 + (CONTENT_W - 170) / 2, rowY + 35);
+
+      if (index < input.matches.length - 1) {
+        divider(PAD + 20, rowY + SCORE_ROW_H - 4, CONTENT_W - 40);
+      }
+      rowY += SCORE_ROW_H;
+    });
+  }
+  y += scoresCardH;
+
+  // Classificação
+  y += SECTION_GAP;
+  sectionTitle("CLASSIFICAÇÃO", y);
+  y += SECTION_TITLE_H;
+  card(PAD, y, CONTENT_W, tableCardH);
+
+  const posW = 64;
+  const statW = 62;
+  const timeW = CONTENT_W - posW - statW * 8;
+
+  topRoundRect(ctx, PAD, y, CONTENT_W, TABLE_HEADER_H, CARD_RADIUS);
+  ctx.fillStyle = "#EEF2EF";
+  ctx.fill();
+
+  const headerCells = [
+    "Pos",
+    "Time",
+    "P",
+    "J",
+    "V",
+    "E",
+    "D",
+    "GM",
+    "GS",
+    "SG",
+  ];
+  ctx.font = font("bold", 22);
+  ctx.fillStyle = "#5B6B63";
+  let headerX = PAD;
+  headerCells.forEach((label, index) => {
+    const width = index === 0 ? posW : index === 1 ? timeW : statW;
+    ctx.textAlign = index === 1 ? "left" : "center";
+    ctx.fillText(label, index === 1 ? headerX + 20 : headerX + width / 2, y + 32);
+    headerX += width;
+  });
+
+  let tableRowY = y + TABLE_HEADER_H;
+  input.standings.forEach((row, index) => {
+    const isLeader = index === 0;
+    if (isLeader) {
+      ctx.fillStyle = "#E3EFE7";
+      ctx.fillRect(PAD + 2, tableRowY, CONTENT_W - 4, TABLE_ROW_H);
+    }
+
+    const values = [
+      String(row.position),
+      teamName(row.teamNumber),
+      String(row.points),
+      String(row.played),
+      String(row.wins),
+      String(row.draws),
+      String(row.losses),
+      String(row.goalsFor),
+      String(row.goalsAgainst),
+      row.goalDiff > 0 ? `+${row.goalDiff}` : String(row.goalDiff),
+    ];
+
+    ctx.fillStyle = "#243F35";
+    ctx.font = font(isLeader ? "bold" : 500, isLeader ? 24 : 23);
+    let cellX = PAD;
+    values.forEach((value, colIndex) => {
+      const width = colIndex === 0 ? posW : colIndex === 1 ? timeW : statW;
+      ctx.textAlign = colIndex === 1 ? "left" : "center";
+      ctx.fillText(
+        value,
+        colIndex === 1 ? cellX + 20 : cellX + width / 2,
+        tableRowY + 31,
+      );
+      cellX += width;
+    });
+
+    if (index < input.standings.length - 1) {
+      divider(PAD + 16, tableRowY + TABLE_ROW_H, CONTENT_W - 32);
+    }
+    tableRowY += TABLE_ROW_H;
+  });
+  y += tableCardH;
+
+  // Artilharia
+  y += SECTION_GAP;
+  sectionTitle("ARTILHARIA", y);
+  y += SECTION_TITLE_H;
+  card(PAD, y, CONTENT_W, scorersCardH);
+  rowY = y + 20;
+
+  if (input.scorers.length === 0) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#5B6B63";
+    ctx.font = font(500, 26);
+    ctx.fillText("Nenhum autor de gol informado.", PAD + 22, rowY + 34);
+  } else {
+    input.scorers.forEach((scorer, index) => {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#5B6B63";
+      ctx.font = font("bold", 22);
+      ctx.fillText(String(index + 1), PAD + 32, rowY + 33);
+
+      const nameFit = fitText(
+        ctx,
+        scorer.playerName,
+        CONTENT_W - 340,
+        28,
+        500,
+        20,
+      );
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#243F35";
+      ctx.font = nameFit.font;
+      ctx.fillText(nameFit.text, PAD + 60, rowY + 33);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#5B6B63";
+      ctx.font = font(500, 22);
+      ctx.fillText(teamName(scorer.teamNumber), PAD + CONTENT_W - 150, rowY + 33);
+
+      ctx.fillStyle = "#243F35";
+      ctx.font = font("bold", 24);
+      ctx.fillText(
+        `${scorer.goals} ${scorer.goals === 1 ? "gol" : "gols"}`,
+        PAD + CONTENT_W - 20,
+        rowY + 33,
+      );
+
+      if (index < input.scorers.length - 1) {
+        divider(PAD + 20, rowY + SCORER_ROW_H - 4, CONTENT_W - 40);
+      }
+      rowY += SCORER_ROW_H;
+    });
+  }
+  y += scorersCardH;
+
+  // Rodapé da marca (com a linha da loja quando configurada)
+  const footerY = H - FOOTER_H;
+  ctx.fillStyle = "#243F35";
+  ctx.fillRect(0, footerY, W, FOOTER_H);
+
+  if (appImg) {
+    drawCircularImage(ctx, appImg, PAD + 46, footerY + FOOTER_H / 2, 46);
+  }
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = font("bold", 40);
+  const nameY = STORE_URL
+    ? footerY + FOOTER_H / 2 - 10
+    : footerY + FOOTER_H / 2 + 12;
+  ctx.fillText(APP_NAME, PAD + 112, nameY);
+
+  if (STORE_URL) {
+    const storeLine = fitText(
+      ctx,
+      `Baixe grátis: ${STORE_URL}`,
+      W - (PAD + 112) - PAD,
+      26,
+      500,
+      16,
+    );
+    ctx.fillStyle = "#C8A24A";
+    ctx.font = storeLine.font;
+    ctx.fillText(storeLine.text, PAD + 112, nameY + 42);
+  }
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => {
+      if (result) resolve(result);
+      else reject(new Error("Não foi possível gerar a imagem."));
+    }, "image/png");
+  });
+
+  const stamp = safeFileName(input.dateLabel || input.groupName);
+  return {
+    blob,
+    fileName: `${safeFileName(APP_NAME)}-tabela-${stamp}.png`,
+  };
 }
 
 interface ShareCapableNavigator extends Navigator {
