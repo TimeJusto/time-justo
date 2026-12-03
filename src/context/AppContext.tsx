@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import type {
   AppDataSnapshot,
+  DayMatch,
   CurrentDraw,
   Draw,
   DrawResult,
@@ -88,6 +89,10 @@ interface AppContextValue {
   trialLeft: number;
   currentDraw: CurrentDraw | null;
   history: Draw[];
+  /** Partidas do dia do sorteio atual. */
+  dayMatches: DayMatch[];
+  /** Grava as partidas do dia (no sorteio atual e no Histórico, se já salvo). */
+  saveDayMatches(matches: DayMatch[]): void;
   /** Rótulos exibidos conforme o termo escolhido para o jogo. */
   labels: GameLabels;
   addPlayer(input: PlayerInput): string | null;
@@ -433,6 +438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             teams: result.teams,
             repetitionScore: result.repetitionScore,
             attempts: result.attempts,
+            matches: [],
           },
         },
         ["currentDraw"],
@@ -473,6 +479,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       repetitionScore: currentDraw.repetitionScore,
       attempts: currentDraw.attempts,
       createdAt: now.toISOString(),
+      matches: currentDraw.matches ?? [],
     };
 
     commit(
@@ -489,6 +496,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     );
     return saved;
   }, [currentDraw, history, effectiveSettings.historyWindow, commit]);
+
+  const dayMatches = useMemo(() => currentDraw?.matches ?? [], [currentDraw]);
+
+  const saveDayMatches = useCallback(
+    (matches: DayMatch[]) => {
+      if (!currentDraw) return;
+      const nextDraw: CurrentDraw = { ...currentDraw, matches };
+      const saved = currentDraw.babaNumber !== null;
+      const nextHistory = saved
+        ? history.map((draw) =>
+            draw.id === currentDraw.id ? { ...draw, matches } : draw,
+          )
+        : history;
+
+      commit(
+        { currentDraw: nextDraw, history: nextHistory },
+        saved ? ["currentDraw", "history"] : ["currentDraw"],
+      );
+    },
+    [currentDraw, history, commit],
+  );
 
   const removeBaba = useCallback(
     (id: string) => {
@@ -884,6 +912,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       trialLeft,
       currentDraw,
       history,
+      dayMatches,
+      saveDayMatches,
       labels,
       addPlayer,
       updatePlayer,
@@ -917,6 +947,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       trialLeft,
       currentDraw,
       history,
+      dayMatches,
+      saveDayMatches,
       labels,
       addPlayer,
       updatePlayer,

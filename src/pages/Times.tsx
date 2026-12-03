@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   MessageCircle,
   Save,
+  Trophy,
   Settings as SettingsIcon,
   Shuffle,
   UserPlus,
@@ -120,6 +121,14 @@ export default function Times() {
           >
             <MessageCircle className="h-5 w-5" />
             COMPARTILHAR NO WHATSAPP
+          </Button>
+        ) : null}
+        {canShare ? (
+          <Button size="lg" variant="outline" asChild>
+            <Link to="/partidas">
+              <Trophy className="h-5 w-5" />
+              Partidas do dia
+            </Link>
           </Button>
         ) : null}
         {currentDraw?.babaNumber != null ? (

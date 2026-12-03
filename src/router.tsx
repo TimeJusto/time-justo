@@ -17,6 +17,7 @@ import RedefinirSenha from "@/pages/RedefinirSenha";
 import ExcluirConta from "@/pages/ExcluirConta";
 import ExcluirDados from "@/pages/ExcluirDados";
 import Testar from "@/pages/Testar";
+import Partidas from "@/pages/Partidas";
 import NotFound from "@/pages/NotFound";
 
 export const routers = [
@@ -49,6 +50,7 @@ export const routers = [
           { path: "elenco", name: "elenco", element: <ElencoDoDia /> },
           { path: "times", name: "times", element: <Times /> },
           { path: "configuracoes", name: "configuracoes", element: <Configuracoes /> },
+          { path: "partidas", name: "partidas", element: <Partidas /> },
           { path: "historico", name: "historico", element: <Historico /> },
           { path: "premium", name: "premium", element: <Premium /> },
           { path: "admin", name: "admin", element: <Admin /> },

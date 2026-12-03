@@ -1,6 +1,7 @@
 import type {
   AppDataSnapshot,
   CurrentDraw,
+  DayMatch,
   Draw,
   DrawTeam,
   Player,
@@ -228,6 +229,7 @@ export async function fetchCloudSnapshot(
       repetitionScore: row.repetition_score,
       attempts: row.attempts,
       createdAt: row.created_at,
+      matches: (row.day_matches as unknown as DayMatch[]) ?? [],
     }));
 
     const settings = settingsRow
@@ -329,6 +331,7 @@ export async function pushEntities(
             date: draw.date,
             history_window: draw.historyWindow,
             teams: draw.teams as unknown as Json,
+            day_matches: (draw.matches ?? []) as unknown as Json,
             repetition_score: draw.repetitionScore,
             attempts: draw.attempts,
             updated_at: iso,

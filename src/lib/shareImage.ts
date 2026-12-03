@@ -2,7 +2,8 @@ import type { DrawTeam } from "@/types";
 import { sortTeamPlayers, sortTeamsByNumber } from "@/lib/normalize";
 import { formatEsquema } from "@/lib/format";
 import { headerTextColor, teamColor } from "@/lib/teamColors";
-import { APP_LOGO, APP_NAME, APP_STORE_TEXT, APP_TAGLINE } from "@/lib/brand";
+import { APP_LOGO, APP_NAME, APP_STORE_TEXT, APP_TAGLINE, withStoreLine } from "@/lib/brand";
+import { teamLetter } from "@/lib/teamName";
 import { downloadBlob, loadImage } from "@/lib/imageUtils";
 
 const FONT_STACK =
@@ -221,7 +222,7 @@ export async function generateShareImage(
     ctx.fillStyle = headerColor;
     ctx.textAlign = "left";
     ctx.font = font("bold", 30);
-    ctx.fillText(`TIME ${team.teamNumber}`, x + 96, y + 42);
+    ctx.fillText(`TIME ${teamLetter(team.teamNumber)}`, x + 96, y + 42);
     ctx.globalAlpha = 0.85;
     ctx.font = font(400, 22);
     ctx.fillText(`Esquema ${formatEsquema(team)}`, x + 96, y + 72);
@@ -372,7 +373,11 @@ export async function shareOrDownload(
   const file = new File([blob], fileName, { type: "image/png" });
 
   if (canShareFiles() && nav.share) {
-    await nav.share({ files: [file], title: APP_NAME, text: APP_TAGLINE });
+    await nav.share({
+      files: [file],
+      title: APP_NAME,
+      text: withStoreLine(APP_TAGLINE),
+    });
     return "shared";
   }
 
@@ -382,8 +387,9 @@ export async function shareOrDownload(
 
 /** Link do WhatsApp com a orientação para anexar a imagem baixada. */
 export function whatsAppShareUrl(): string {
-  const message =
+  const message = withStoreLine(
     `Sorteio dos times no ${APP_NAME}! A imagem foi baixada — ` +
-    "anexe aqui no WhatsApp para enviar ao grupo.";
+      "anexe aqui no WhatsApp para enviar ao grupo.",
+  );
   return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }

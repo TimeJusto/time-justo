@@ -8,6 +8,7 @@ import { sortTeamsByNumber, teamCardKey } from "@/lib/normalize";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TeamCard } from "@/components/team-card";
+import { DaySummary } from "@/components/day-summary";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
@@ -27,6 +28,7 @@ export default function Historico() {
     effectiveSettings,
     labels,
     limits,
+    isPremium,
     showPremiumNotice,
     removeBaba,
   } = useApp();
@@ -179,6 +181,17 @@ export default function Historico() {
                             />
                           ))}
                         </div>
+                        {isPremium && (draw.matches?.length ?? 0) > 0 ? (
+                          <div className="mt-4 space-y-2">
+                            <h4 className="text-sm font-bold uppercase tracking-wide text-foreground">
+                              Partidas, classificação e artilharia
+                            </h4>
+                            <DaySummary
+                              teams={draw.teams}
+                              matches={draw.matches ?? []}
+                            />
+                          </div>
+                        ) : null}
                         <div className="mt-3 flex justify-end">
                           <Button
                             variant="ghost"

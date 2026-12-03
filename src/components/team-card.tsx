@@ -3,6 +3,7 @@ import { sortTeamPlayers } from "@/lib/normalize";
 import { formatEsquema, formatStars } from "@/lib/format";
 import { headerTextColor, teamColor } from "@/lib/teamColors";
 import { APP_LOGO } from "@/lib/brand";
+import { teamName } from "@/lib/teamName";
 import { useApp } from "@/context/AppContext";
 import { Logo } from "@/components/logo";
 
@@ -41,7 +42,7 @@ export function TeamCard({ team, compact = false }: TeamCardProps) {
         />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-bold uppercase tracking-wide">
-            Time {team.teamNumber}
+            {teamName(team.teamNumber)}
           </div>
           <div className="text-xs opacity-90">
             Esquema {formatEsquema(team)}

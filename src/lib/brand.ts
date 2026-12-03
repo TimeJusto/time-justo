@@ -18,6 +18,18 @@ export const APP_TAGLINE = `Sorteado com ${APP_NAME}`;
 /** Chamada fixa do rodapé das imagens compartilhadas. */
 export const APP_STORE_TEXT = "Baixe grátis no Google Play";
 
+/**
+ * Link do app na loja, usado nos textos compartilhados.
+ * Vazio enquanto o app não estiver publicado: a linha não aparece.
+ */
+export const STORE_URL = "";
+
+/** Linha final dos textos compartilhados (omissa quando STORE_URL está vazia). */
+export function withStoreLine(text: string): string {
+  if (!STORE_URL) return text;
+  return `${text}\n\n⚽ Times sorteados pelo ${APP_NAME} – baixe grátis: ${STORE_URL}`;
+}
+
 /** Nome de grupo padrão. */
 export const DEFAULT_GROUP_NAME = "Meu Grupo";
 

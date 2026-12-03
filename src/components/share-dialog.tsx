@@ -5,6 +5,7 @@ import { Download, Loader2, MessageCircle, Share2 } from "lucide-react";
 import type { DrawTeam } from "@/types";
 import { useApp } from "@/context/AppContext";
 import { sortTeamsByNumber } from "@/lib/normalize";
+import { teamName } from "@/lib/teamName";
 import {
   generateShareImage,
   shareOrDownload,
@@ -95,11 +96,13 @@ export function ShareDialog({
   );
 
   const scopeLabel =
-    effectiveScope === "all" ? undefined : `Time ${effectiveScope}`;
+    effectiveScope === "all"
+      ? undefined
+      : teamName(Number(effectiveScope));
   const subtitle =
     effectiveScope === "all"
       ? undefined
-      : `Time ${effectiveScope} • ${labels.term}${dateLabel ? ` • ${dateLabel}` : ""}`;
+      : `${teamName(Number(effectiveScope))} • ${labels.term}${dateLabel ? ` • ${dateLabel}` : ""}`;
   const effectiveShowStars = forceAll ? true : showStars;
 
   useEffect(() => {
@@ -223,7 +226,7 @@ export function ShareDialog({
                 </SelectItem>
                 {orderedTeams.map((team) => (
                   <SelectItem key={team.teamNumber} value={String(team.teamNumber)}>
-                    Time {team.teamNumber}
+                    {teamName(team.teamNumber)}
                   </SelectItem>
                 ))}
               </SelectContent>

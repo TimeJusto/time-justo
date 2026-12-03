@@ -48,6 +48,31 @@ export interface DrawTeam {
   players: DrawPlayer[];
 }
 
+/** Autor de um gol: jogador do time, gol contra ou não informado. */
+export type GoalKind = "player" | "own_goal" | "unknown";
+
+export interface GoalAuthor {
+  kind: GoalKind;
+  /** Jogador que fez o gol (só quando kind = "player"). */
+  playerId: string | null;
+  /** Nome guardado junto para exibir mesmo se o jogador sair do cadastro. */
+  playerName: string | null;
+}
+
+/** Partida do dia registrada depois do sorteio. */
+export interface DayMatch {
+  id: string;
+  /** Número do time no sorteio (1 = Time A). */
+  homeTeam: number;
+  awayTeam: number;
+  homeScore: number;
+  awayScore: number;
+  /** Um item por gol, na ordem do placar. */
+  homeGoals: GoalAuthor[];
+  awayGoals: GoalAuthor[];
+  createdAt: string; // ISO
+}
+
 export interface Draw {
   id: string;
   babaNumber: number;
@@ -57,6 +82,8 @@ export interface Draw {
   repetitionScore: number;
   attempts: number;
   createdAt: string; // ISO
+  /** Partidas do dia registradas neste sorteio. */
+  matches?: DayMatch[];
 }
 
 export interface CurrentDraw {
@@ -66,6 +93,8 @@ export interface CurrentDraw {
   teams: DrawTeam[];
   repetitionScore: number;
   attempts: number;
+  /** Partidas do dia registradas neste sorteio. */
+  matches?: DayMatch[];
 }
 
 export type ProfileRole = "user" | "admin";

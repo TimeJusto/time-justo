@@ -1,0 +1,4 @@
+-- Partidas do dia: cada sorteio salvo guarda seus jogos (placares e autores).
+-- Coluna nova e compatível: registros existentes ficam com lista vazia.
+alter table public.matches
+  add column if not exists day_matches jsonb not null default '[]'::jsonb;

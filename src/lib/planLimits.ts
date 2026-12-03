@@ -15,6 +15,7 @@ export type PremiumNoticeKind =
   | "logo"
   | "share"
   | "history"
+  | "matches"
   | "starScale";
 
 export interface PlanLimits {
@@ -187,6 +188,11 @@ const NOTICE_TEXT: Record<
     title: "Histórico completo",
     description:
       "No plano Grátis você vê as 2 últimas partidas — as anteriores continuam guardadas. No Premium você vê todo o histórico.",
+  },
+  matches: {
+    title: "Classificação, artilharia e autores dos gols",
+    description:
+      "No plano Grátis você registra as partidas com placar e vê a lista de jogos do dia. A tabela de classificação, os autores dos gols, a artilharia e o compartilhamento da tabela são recursos Premium.",
   },
   starScale: {
     title: "Escala de notas 1–10",

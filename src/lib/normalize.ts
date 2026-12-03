@@ -53,7 +53,7 @@ export function sortTeamPlayers<
 }
 
 /**
- * Ordem fixa dos cards: sempre por teamNumber crescente (Time 1, 2, 3...).
+ * Ordem fixa dos cards: sempre por teamNumber crescente (Time A, B, C...).
  * O sorteio altera apenas quem está em cada time, nunca a posição dos cards.
  */
 export function sortTeamsByNumber<T extends { teamNumber: number }>(
