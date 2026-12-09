@@ -5,7 +5,6 @@ import type { DrawTeam } from "@/types";
 import { useApp } from "@/context/AppContext";
 import { getPlayerPhotoUrl } from "@/lib/playerPhotos";
 import { generateStoriesImage } from "@/lib/storiesImage";
-import { jerseyColorFor } from "@/lib/teamColors";
 import { shareOrDownload } from "@/lib/shareImage";
 import { downloadBlob } from "@/lib/imageUtils";
 import { Button } from "@/components/ui/button";
@@ -74,7 +73,6 @@ export function StoriesDialog({
         groupLogo: effectiveSettings.groupLogo,
         team,
         dateLabel,
-        jerseyColor: jerseyColorFor(settings.jerseyColors, team.teamNumber).hex,
         photoUrls,
       });
     })()
@@ -103,7 +101,6 @@ export function StoriesDialog({
     dateLabel,
     players,
     settings.groupName,
-    settings.jerseyColors,
     effectiveSettings.groupLogo,
   ]);
 

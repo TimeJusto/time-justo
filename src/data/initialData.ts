@@ -2,7 +2,6 @@ import type { Settings } from "@/types";
 import { DEFAULT_GAME_TERM } from "@/lib/labels";
 import { DEFAULT_GROUP_NAME } from "@/lib/brand";
 import { DEFAULT_STAR_SCALE } from "@/lib/scale";
-import { DEFAULT_JERSEY_IDS } from "@/lib/teamColors";
 
 /**
  * Configurações padrão de quem instala o app pela primeira vez.
@@ -20,5 +19,4 @@ export const INITIAL_SETTINGS: Settings = {
   groupName: DEFAULT_GROUP_NAME,
   groupLogo: null,
   gameTerm: DEFAULT_GAME_TERM,
-  jerseyColors: [...DEFAULT_JERSEY_IDS],
 };

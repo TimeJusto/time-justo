@@ -38,8 +38,6 @@ export interface Settings {
   groupLogo: string | null;
   /** Como o grupo chama o jogo. */
   gameTerm: GameTerm;
-  /** Cor do colete de cada time (ids da paleta), por número do time. */
-  jerseyColors: string[];
 }
 
 export interface DrawPlayer {

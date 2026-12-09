@@ -17,11 +17,6 @@ import type { DrawDiagnostics, DrawTeam } from "@/types";
 import { buildValidation } from "@/algorithm/drawAlgorithm";
 import { formatDateBR } from "@/lib/format";
 import { sortTeamsByNumber, teamCardKey } from "@/lib/normalize";
-import {
-  DEFAULT_JERSEY_IDS,
-  JERSEY_COLORS,
-  jerseyColorFor,
-} from "@/lib/teamColors";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TeamCard } from "@/components/team-card";
@@ -43,12 +38,10 @@ export default function Times() {
   const {
     currentDraw,
     effectiveSettings,
-    settings,
     players,
     labels,
     runDraw,
     saveBaba,
-    saveSettings,
   } = useApp();
   const [saveOpen, setSaveOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -91,12 +84,6 @@ export default function Times() {
     }
     setDiagnostics(null);
     toast.success("Sorteio concluído e validado!");
-  };
-
-  const setTeamColor = (teamNumber: number, colorId: string) => {
-    const next = [...(settings.jerseyColors ?? DEFAULT_JERSEY_IDS)];
-    next[teamNumber - 1] = colorId;
-    saveSettings({ ...settings, jerseyColors: next });
   };
 
   const handleSaveConfirm = () => {
@@ -197,35 +184,6 @@ export default function Times() {
               {teams.map((team) => (
                 <div key={teamCardKey(team)} className="flex flex-col gap-2">
                   <TeamCard team={team} />
-                  <div className="flex flex-wrap items-center gap-1.5 px-1">
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      Colete:
-                    </span>
-                    {JERSEY_COLORS.map((color) => {
-                      const active =
-                        jerseyColorFor(
-                          settings.jerseyColors,
-                          team.teamNumber,
-                        ).id === color.id;
-                      return (
-                        <button
-                          key={color.id}
-                          type="button"
-                          title={color.label}
-                          aria-label={`Colete ${color.label} do Time ${team.teamNumber}`}
-                          aria-pressed={active}
-                          onClick={() => setTeamColor(team.teamNumber, color.id)}
-                          className={cn(
-                            "h-6 w-6 rounded-full border-2 transition",
-                            active
-                              ? "border-foreground ring-2 ring-foreground/25"
-                              : "border-background shadow-sm",
-                          )}
-                          style={{ backgroundColor: color.hex }}
-                        />
-                      );
-                    })}
-                  </div>
                   <Button
                     size="sm"
                     variant="outline"

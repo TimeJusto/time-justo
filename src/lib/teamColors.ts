@@ -38,48 +38,20 @@ export function headerTextColor(teamNumber: number): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Cor do colete (escolhida por time na aba Times)                     */
+/* Cor fixa do time na imagem dos Stories                              */
 /* ------------------------------------------------------------------ */
 
-export interface JerseyColor {
-  id: string;
-  label: string;
-  hex: string;
-}
+/** Verde do app (usado no time A e nos times além do D). */
+export const APP_GREEN = "#2E7D4F";
 
-/** Paleta fixa; a ordem define o padrão de A a F. */
-export const JERSEY_COLORS: JerseyColor[] = [
-  { id: "verde", label: "Verde", hex: "#1F7A45" },
-  { id: "azul", label: "Azul", hex: "#1E5AA8" },
-  { id: "vermelho", label: "Vermelho", hex: "#C0392B" },
-  { id: "amarelo", label: "Amarelo", hex: "#F2C230" },
-  { id: "laranja", label: "Laranja", hex: "#E07A1F" },
-  { id: "roxo", label: "Roxo", hex: "#6B3FA0" },
-];
+/** Cores fixas por letra: A verde, B azul, C vermelho, D amarelo. */
+export const TEAM_JERSEY_COLORS: Record<number, string> = {
+  1: "#2E9E44",
+  2: "#1E5AA8",
+  3: "#C0392B",
+  4: "#F2C230",
+};
 
-export const DEFAULT_JERSEY_IDS = JERSEY_COLORS.map((color) => color.id);
-
-/** Padrão por número do time: A verde, B azul, C vermelho... */
-export function defaultJerseyId(teamNumber: number): string {
-  const index = (Math.max(1, Math.round(teamNumber)) - 1) % JERSEY_COLORS.length;
-  return JERSEY_COLORS[index].id;
-}
-
-export function isJerseyColorId(value: unknown): value is string {
-  return (
-    typeof value === "string" && JERSEY_COLORS.some((color) => color.id === value)
-  );
-}
-
-/** Cor do time: usa a escolhida no grupo ou o padrão da paleta. */
-export function jerseyColorFor(
-  jerseyColors: string[] | undefined,
-  teamNumber: number,
-): JerseyColor {
-  const id = jerseyColors?.[Math.max(1, Math.round(teamNumber)) - 1];
-  return (
-    JERSEY_COLORS.find((color) => color.id === id) ??
-    JERSEY_COLORS.find((color) => color.id === defaultJerseyId(teamNumber)) ??
-    JERSEY_COLORS[0]
-  );
+export function teamJerseyColor(teamNumber: number): string {
+  return TEAM_JERSEY_COLORS[teamNumber] ?? APP_GREEN;
 }
