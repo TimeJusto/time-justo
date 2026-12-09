@@ -49,6 +49,25 @@ const PITCH_BOTTOM = 1640;
 const PITCH_W = PITCH_RIGHT - PITCH_LEFT;
 const PITCH_H = PITCH_BOTTOM - PITCH_TOP;
 
+/** Perspectiva leve: fundo de cima com 92% da largura do de baixo. */
+const PITCH_TOP_SCALE = 0.92;
+/** Espessura de tabuleiro. */
+const BOARD_SIDE = 6;
+const BOARD_BOTTOM = 22;
+const BOARD_COLOR = "#1B4D30";
+const BOARD_COLOR_DARK = "#163F27";
+
+function fieldWidthAt(y: number): number {
+  const t = (y - PITCH_TOP) / PITCH_H;
+  return PITCH_W * (1 - (1 - PITCH_TOP_SCALE) * t);
+}
+function fieldLeftAt(y: number): number {
+  return W / 2 - fieldWidthAt(y) / 2;
+}
+function fieldRightAt(y: number): number {
+  return W / 2 + fieldWidthAt(y) / 2;
+}
+
 /** Marcações oficiais (proporções do campo 105 x 68 m). */
 const PENALTY_AREA_WIDTH = PITCH_W * 0.59;
 const PENALTY_AREA_DEPTH = PITCH_H * 0.178;
@@ -398,25 +417,97 @@ export async function generateStoriesImage(
   ctx.stroke();
 
   /* ---------------------------------------------------------------- */
-  /* Campo (70..1010 x 460..1640)                                      */
+  /* Campo em tabuleiro, com perspectiva leve                          */
   /* ---------------------------------------------------------------- */
+  const pitchPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(fieldLeftAt(PITCH_TOP), PITCH_TOP);
+    ctx.lineTo(fieldRightAt(PITCH_TOP), PITCH_TOP);
+    ctx.lineTo(fieldRightAt(PITCH_BOTTOM), PITCH_BOTTOM);
+    ctx.lineTo(fieldLeftAt(PITCH_BOTTOM), PITCH_BOTTOM);
+    ctx.closePath();
+  };
+
+  // Luz suave atrás da metade de cima do campo
+  ctx.save();
+  ctx.translate(W / 2, PITCH_TOP + PITCH_H * 0.25);
+  ctx.scale(1, 700 / 1100);
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 550);
+  glow.addColorStop(0, "rgba(63,166,106,0.22)");
+  glow.addColorStop(1, "rgba(63,166,106,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 550, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Sombra projetada do campo no fundo
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = "#0B1A13";
+  pitchPath();
+  ctx.fill();
+  ctx.restore();
+
+  // Espessura do tabuleiro (laterais e faixa de baixo)
+  const boardGradient = ctx.createLinearGradient(0, PITCH_TOP, 0, PITCH_BOTTOM);
+  boardGradient.addColorStop(0, BOARD_COLOR);
+  boardGradient.addColorStop(1, BOARD_COLOR_DARK);
+
+  ctx.fillStyle = boardGradient;
+  for (const side of [-1, 1] as const) {
+    const xTop = side < 0 ? fieldLeftAt(PITCH_TOP) : fieldRightAt(PITCH_TOP);
+    const xBottom =
+      side < 0 ? fieldLeftAt(PITCH_BOTTOM) : fieldRightAt(PITCH_BOTTOM);
+    ctx.beginPath();
+    ctx.moveTo(xTop, PITCH_TOP);
+    ctx.lineTo(xTop + side * BOARD_SIDE, PITCH_TOP);
+    ctx.lineTo(xBottom + side * BOARD_SIDE, PITCH_BOTTOM);
+    ctx.lineTo(xBottom, PITCH_BOTTOM);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const boardBottomGradient = ctx.createLinearGradient(
+    0,
+    PITCH_BOTTOM,
+    0,
+    PITCH_BOTTOM + BOARD_BOTTOM,
+  );
+  boardBottomGradient.addColorStop(0, BOARD_COLOR);
+  boardBottomGradient.addColorStop(1, BOARD_COLOR_DARK);
+  ctx.fillStyle = boardBottomGradient;
+  ctx.fillRect(
+    fieldLeftAt(PITCH_BOTTOM) - BOARD_SIDE,
+    PITCH_BOTTOM,
+    fieldWidthAt(PITCH_BOTTOM) + BOARD_SIDE * 2,
+    BOARD_BOTTOM,
+  );
+
+  // Grama
   const pitchGradient = ctx.createLinearGradient(0, PITCH_TOP, 0, PITCH_BOTTOM);
   pitchGradient.addColorStop(0, PITCH_TOP_COLOR);
   pitchGradient.addColorStop(1, PITCH_BOTTOM_COLOR);
   ctx.fillStyle = pitchGradient;
-  ctx.fillRect(PITCH_LEFT, PITCH_TOP, PITCH_W, PITCH_H);
+  pitchPath();
+  ctx.fill();
 
-  // Listras horizontais suaves
+  // Listras horizontais suaves (acompanham a perspectiva)
   const stripes = 12;
   const stripeH = PITCH_H / stripes;
   for (let index = 1; index < stripes; index += 2) {
+    const y0 = PITCH_TOP + index * stripeH;
+    const y1 = y0 + stripeH;
+    ctx.beginPath();
+    ctx.moveTo(fieldLeftAt(y0), y0);
+    ctx.lineTo(fieldRightAt(y0), y0);
+    ctx.lineTo(fieldRightAt(y1), y1);
+    ctx.lineTo(fieldLeftAt(y1), y1);
+    ctx.closePath();
     ctx.fillStyle = "rgba(255,255,255,0.045)";
-    ctx.fillRect(
-      PITCH_LEFT,
-      PITCH_TOP + index * stripeH,
-      PITCH_W,
-      stripeH,
-    );
+    ctx.fill();
   }
 
   // Marcações
@@ -424,12 +515,13 @@ export async function generateStoriesImage(
   ctx.fillStyle = LINE_COLOR;
   ctx.lineWidth = 5;
 
-  ctx.strokeRect(PITCH_LEFT, PITCH_TOP, PITCH_W, PITCH_H);
+  pitchPath();
+  ctx.stroke();
 
   const midY = PITCH_TOP + PITCH_H / 2;
   ctx.beginPath();
-  ctx.moveTo(PITCH_LEFT, midY);
-  ctx.lineTo(PITCH_RIGHT, midY);
+  ctx.moveTo(fieldLeftAt(midY), midY);
+  ctx.lineTo(fieldRightAt(midY), midY);
   ctx.stroke();
 
   ctx.beginPath();
@@ -439,27 +531,35 @@ export async function generateStoriesImage(
   ctx.arc(W / 2, midY, 7, 0, Math.PI * 2);
   ctx.fill();
 
-  const penaltyW = PENALTY_AREA_WIDTH;
-  const goalAreaW = GOAL_AREA_WIDTH;
+  /** Área como trapézio, acompanhando a perspectiva. */
+  const strokeArea = (
+    lineY: number,
+    direction: -1 | 1,
+    widthRatio: number,
+    depth: number,
+  ) => {
+    const farY = lineY + direction * depth;
+    const nearWidth = fieldWidthAt(lineY) * widthRatio;
+    const farWidth = fieldWidthAt(farY) * widthRatio;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - nearWidth / 2, lineY);
+    ctx.lineTo(W / 2 + nearWidth / 2, lineY);
+    ctx.lineTo(W / 2 + farWidth / 2, farY);
+    ctx.lineTo(W / 2 - farWidth / 2, farY);
+    ctx.closePath();
+    ctx.stroke();
+  };
+
+  const penaltyRatio = PENALTY_AREA_WIDTH / PITCH_W;
+  const goalAreaRatio = GOAL_AREA_WIDTH / PITCH_W;
 
   for (const isBottom of [true, false]) {
     const lineY = isBottom ? PITCH_BOTTOM : PITCH_TOP;
-    const direction = isBottom ? -1 : 1;
+    const direction: -1 | 1 = isBottom ? -1 : 1;
 
-    // Grande área
-    ctx.strokeRect(
-      W / 2 - penaltyW / 2,
-      isBottom ? lineY - PENALTY_AREA_DEPTH : lineY,
-      penaltyW,
-      PENALTY_AREA_DEPTH,
-    );
-    // Pequena área
-    ctx.strokeRect(
-      W / 2 - goalAreaW / 2,
-      isBottom ? lineY - GOAL_AREA_DEPTH : lineY,
-      goalAreaW,
-      GOAL_AREA_DEPTH,
-    );
+    strokeArea(lineY, direction, penaltyRatio, PENALTY_AREA_DEPTH);
+    strokeArea(lineY, direction, goalAreaRatio, GOAL_AREA_DEPTH);
+
     // Marca do pênalti
     const spotY = lineY + direction * PENALTY_SPOT_DEPTH;
     ctx.beginPath();
@@ -485,10 +585,10 @@ export async function generateStoriesImage(
   // Arcos de escanteio
   const cornerR = 30;
   const corners: Array<[number, number, number, number]> = [
-    [PITCH_LEFT, PITCH_TOP, 0, Math.PI / 2],
-    [PITCH_RIGHT, PITCH_TOP, Math.PI / 2, Math.PI],
-    [PITCH_LEFT, PITCH_BOTTOM, -Math.PI / 2, 0],
-    [PITCH_RIGHT, PITCH_BOTTOM, Math.PI, Math.PI * 1.5],
+    [fieldLeftAt(PITCH_TOP), PITCH_TOP, 0, Math.PI / 2],
+    [fieldRightAt(PITCH_TOP), PITCH_TOP, Math.PI / 2, Math.PI],
+    [fieldLeftAt(PITCH_BOTTOM), PITCH_BOTTOM, -Math.PI / 2, 0],
+    [fieldRightAt(PITCH_BOTTOM), PITCH_BOTTOM, Math.PI, Math.PI * 1.5],
   ];
   for (const [x, cy, start, end] of corners) {
     ctx.beginPath();
@@ -497,11 +597,11 @@ export async function generateStoriesImage(
   }
 
   // Gols com rede desenhada para fora do campo
-  const goalW = 240;
   const goalDepth = 36;
   for (const isBottom of [true, false]) {
     const lineY = isBottom ? PITCH_BOTTOM : PITCH_TOP;
     const netY = isBottom ? lineY : lineY - goalDepth;
+    const goalW = 240 * (fieldWidthAt(lineY) / PITCH_W);
     const goalX = W / 2 - goalW / 2;
 
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
@@ -580,19 +680,22 @@ export async function generateStoriesImage(
 
   // Diâmetro único: limitado pelo espaço horizontal (círculo + pino).
   let diameter = CIRCLE_DIAMETER;
-  for (const position of orderedBands) {
+  orderedBands.forEach((position, bandIndex) => {
     const count = byPosition.get(position)?.length ?? 0;
-    if (count < 2) continue;
+    if (count < 2) return;
+    const bandWidth = fieldWidthAt(
+      PITCH_BOTTOM - PITCH_H * bandPcts[bandIndex],
+    );
     const pcts = XPCT[count];
     const minSpacing = pcts
       ? Math.min(...pcts.slice(1).map((pct, index) => pct - pcts[index])) *
-        PITCH_W
-      : (0.6 * PITCH_W) / (count - 1);
+        bandWidth
+      : (0.6 * bandWidth) / (count - 1);
     diameter = Math.min(
       diameter,
       minSpacing - (2 * (CIRCLE_RING + PIN_RING) + 8),
     );
-  }
+  });
   diameter = Math.max(CIRCLE_MIN_DIAMETER, Math.min(CIRCLE_DIAMETER, diameter));
 
   // Encaixe vertical: precisa caber o pino do jogador de baixo e o nome do de cima.
@@ -644,13 +747,18 @@ export async function generateStoriesImage(
     const offsets =
       count === 3 ? [0, -TRIO_FORWARD, 0] : new Array<number>(count).fill(0);
 
-    const xs = pcts.map((pct) => PITCH_LEFT + pct * PITCH_W);
+    const bandLeft = fieldLeftAt(centerY);
+    const bandWidth = fieldWidthAt(centerY);
+    const xs = pcts.map((pct) => bandLeft + pct * bandWidth);
 
     players.forEach((player, index) => {
       const x = xs[index];
       const cy = centerY + (offsets[index] ?? 0);
       const photo = photos.get(player.playerId) ?? null;
-      const outerRadius = radius + CIRCLE_RING;
+      // Jogadores de cima com até 95% do tamanho dos de baixo.
+      const sizeScale = 1 - 0.05 * ((PITCH_BOTTOM - cy) / PITCH_H);
+      const playerRadius = radius * sizeScale;
+      const outerRadius = playerRadius + CIRCLE_RING;
       const ringRadius = outerRadius + PIN_RING;
 
       // Medalhão: anel fino do time em volta do círculo e da ponta, com sombra
@@ -660,9 +768,9 @@ export async function generateStoriesImage(
       ctx.shadowOffsetY = 6;
       ctx.beginPath();
       ctx.arc(x, cy, ringRadius, 0, Math.PI * 2);
-      ctx.moveTo(x - (PIN_TIP_HALF_WIDTH + PIN_RING), cy + radius - 14);
-      ctx.lineTo(x, cy + radius + PIN_APEX_OFFSET);
-      ctx.lineTo(x + (PIN_TIP_HALF_WIDTH + PIN_RING), cy + radius - 14);
+      ctx.moveTo(x - (PIN_TIP_HALF_WIDTH + PIN_RING), cy + playerRadius - 14);
+      ctx.lineTo(x, cy + playerRadius + PIN_APEX_OFFSET);
+      ctx.lineTo(x + (PIN_TIP_HALF_WIDTH + PIN_RING), cy + playerRadius - 14);
       ctx.closePath();
       ctx.fillStyle = ring;
       ctx.fill();
@@ -671,9 +779,9 @@ export async function generateStoriesImage(
       // Borda branca (8 px) que termina na ponta triangular do pino
       ctx.beginPath();
       ctx.arc(x, cy, outerRadius, 0, Math.PI * 2);
-      ctx.moveTo(x - PIN_TIP_HALF_WIDTH, cy + radius - 10);
-      ctx.lineTo(x, cy + radius + CIRCLE_RING + PIN_TIP_HEIGHT);
-      ctx.lineTo(x + PIN_TIP_HALF_WIDTH, cy + radius - 10);
+      ctx.moveTo(x - PIN_TIP_HALF_WIDTH, cy + playerRadius - 10);
+      ctx.lineTo(x, cy + playerRadius + CIRCLE_RING + PIN_TIP_HEIGHT);
+      ctx.lineTo(x + PIN_TIP_HALF_WIDTH, cy + playerRadius - 10);
       ctx.closePath();
       ctx.fillStyle = "#FFFFFF";
       ctx.fill();
@@ -681,28 +789,34 @@ export async function generateStoriesImage(
       // Foto (ou iniciais na cor do time) + brilho de vidro
       ctx.save();
       ctx.beginPath();
-      ctx.arc(x, cy, radius, 0, Math.PI * 2);
+      ctx.arc(x, cy, playerRadius, 0, Math.PI * 2);
       ctx.clip();
       ctx.fillStyle = PLAYER_FILL;
-      ctx.fillRect(x - radius, cy - radius, radius * 2, radius * 2);
+      ctx.fillRect(x - playerRadius, cy - playerRadius, playerRadius * 2, playerRadius * 2);
       if (photo) {
-        drawCover(ctx, photo, x, cy, radius * 2);
+        drawCover(ctx, photo, x, cy, playerRadius * 2);
       } else {
         ctx.fillStyle = ring;
         ctx.textAlign = "center";
-        ctx.font = font("bold", Math.round(radius * 0.78));
-        ctx.fillText(nameInitials(player.playerName), x, cy + radius * 0.27);
+        ctx.font = font("bold", Math.round(playerRadius * 0.78));
+        ctx.fillText(
+          nameInitials(player.playerName),
+          x,
+          cy + playerRadius * 0.27,
+        );
       }
 
       // Brilho: arco no terço de cima, branco 25% -> 0%
-      const chord = radius / 3;
-      const chordX = Math.sqrt(Math.max(0, radius * radius - chord * chord));
+      const chord = playerRadius / 3;
+      const chordX = Math.sqrt(
+        Math.max(0, playerRadius * playerRadius - chord * chord),
+      );
       ctx.beginPath();
       ctx.moveTo(x + chordX, cy - chord);
       ctx.arc(
         x,
         cy,
-        radius,
+        playerRadius,
         Math.atan2(-chord, chordX),
         Math.atan2(-chord, -chordX),
         true,
@@ -710,7 +824,7 @@ export async function generateStoriesImage(
       ctx.closePath();
       const shine = ctx.createLinearGradient(
         0,
-        cy - radius,
+        cy - playerRadius,
         0,
         cy - chord,
       );
@@ -727,7 +841,7 @@ export async function generateStoriesImage(
       ctx.beginPath();
       ctx.ellipse(
         x,
-        cy + radius + SHADOW_CENTER_OFFSET,
+        cy + playerRadius + SHADOW_CENTER_OFFSET,
         35,
         SHADOW_RADIUS_Y,
         0,
@@ -748,7 +862,7 @@ export async function generateStoriesImage(
       })();
       const maxLabelWidth = Math.min(420, Math.max(150, neighborGap - 10));
       const layout = layoutName(ctx, player.playerName, maxLabelWidth);
-      drawNameChip(ctx, layout, x, cy + radius + NAME_TOP_OFFSET);
+      drawNameChip(ctx, layout, x, cy + playerRadius + NAME_TOP_OFFSET);
     });
   });
 
@@ -778,6 +892,21 @@ export async function generateStoriesImage(
   ctx.fillText(footerText, footerStart + logoSize + 12, footerY + 1);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
+
+  // Vinheta: cantos da imagem 15% mais escuros
+  const cornerDistance = Math.hypot(W / 2, H / 2);
+  const vignette = ctx.createRadialGradient(
+    W / 2,
+    H / 2,
+    cornerDistance * 0.5,
+    W / 2,
+    H / 2,
+    cornerDistance,
+  );
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(0,0,0,0.15)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((result) => {
