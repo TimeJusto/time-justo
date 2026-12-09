@@ -137,7 +137,7 @@ export function StoriesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Escalação para os Stories</DialogTitle>
           <DialogDescription>
@@ -145,14 +145,14 @@ export function StoriesDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex max-h-[56vh] items-center justify-center overflow-auto rounded-lg border bg-muted/30 p-2">
+        <div className="flex max-h-[64vh] items-center justify-center overflow-auto rounded-lg border bg-muted/30 p-2">
           {loading ? (
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           ) : preview ? (
             <img
               src={preview.url}
               alt="Prévia da escalação do time"
-              className="max-h-[52vh] w-auto rounded-md"
+              className="max-h-[60vh] w-auto rounded-md"
             />
           ) : (
             <p className="p-6 text-sm text-muted-foreground">
