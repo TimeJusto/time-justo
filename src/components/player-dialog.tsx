@@ -239,8 +239,7 @@ export function PlayerDialog({
           </div>
 
           <p className="-mt-1 text-xs text-muted-foreground">
-            Use fotos com a permissão do jogador. A foto é opcional, usada na
-            escalação para os Stories, e fica guardada na sua conta.
+            Use fotos com a permissão do jogador.
           </p>
 
           <div className="grid gap-2">

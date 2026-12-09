@@ -2,7 +2,7 @@ import type { DrawPlayer, DrawTeam, Position } from "@/types";
 import { APP_LOGO, APP_NAME } from "@/lib/brand";
 import { formatEsquema } from "@/lib/format";
 import { teamLetter } from "@/lib/teamName";
-import { APP_GREEN, isLightColor, teamJerseyColor } from "@/lib/teamColors";
+import { isLightColor, teamJerseyColor } from "@/lib/teamColors";
 import { nameInitials } from "@/lib/initials";
 import { loadImage } from "@/lib/imageUtils";
 
@@ -10,47 +10,53 @@ const W = 1080;
 const H = 1920;
 const RENDER_SCALE = 2;
 
-/** Área segura dos Stories. */
-const SAFE_TOP = 140;
-const SAFE_BOTTOM = H - 200;
+/** Paleta fixa da arte. */
+const BG_TOP = "#1F3A2E";
+const BG_BOTTOM = "#14261E";
+const GOLD = "#C9A24B";
+const PITCH_TOP_COLOR = "#2E7D4F";
+const PITCH_BOTTOM_COLOR = "#24663F";
+const LINE_COLOR = "rgba(255,255,255,0.6)";
+const PLAYER_FILL = "#E8EEEA";
+const PLAYER_INITIALS = "#14261E";
+const NAME_FILL = "#14261E";
+const NAME_TEXT = "#FFFFFF";
 
-/** Cabeçalho e campo. */
+/** Área segura dos Stories: nada importante nos 140 px de cima e 200 de baixo. */
 const HEADER_TOP = 150;
-const PITCH_TOP = 470;
+const HEADER_BOTTOM = 400;
+const GOLD_LINE_Y = 410;
+
+/** Campo de x=70 a x=1010. */
+const PITCH_LEFT = 70;
+const PITCH_RIGHT = 1010;
+const PITCH_TOP = 460;
 const PITCH_BOTTOM = 1640;
-const PITCH_HEIGHT = PITCH_BOTTOM - PITCH_TOP;
-const PITCH_TOP_WIDTH = 860;
-const PITCH_BOTTOM_WIDTH = 1040;
+const PITCH_W = PITCH_RIGHT - PITCH_LEFT;
+const PITCH_H = PITCH_BOTTOM - PITCH_TOP;
 
-/** Proporções oficiais (campo 105 m x 68 m). */
-const FIELD_LENGTH_PX = PITCH_HEIGHT;
-const PENALTY_AREA_WIDTH_PCT = 0.59;
-const PENALTY_AREA_DEPTH = FIELD_LENGTH_PX * 0.16;
-const GOAL_AREA_WIDTH_PCT = 0.27;
-const GOAL_AREA_DEPTH = FIELD_LENGTH_PX * 0.05;
-const PENALTY_SPOT_DEPTH = FIELD_LENGTH_PX * 0.105;
-const ARC_RADIUS = FIELD_LENGTH_PX * 0.087;
+/** Marcações oficiais (proporções do campo 105 x 68 m). */
+const PENALTY_AREA_WIDTH = PITCH_W * 0.59;
+const PENALTY_AREA_DEPTH = PITCH_H * 0.178;
+const GOAL_AREA_WIDTH = PITCH_W * 0.27;
+const GOAL_AREA_DEPTH = PITCH_H * 0.052;
+const PENALTY_SPOT_DEPTH = PITCH_H * 0.105;
+const ARC_RADIUS = PITCH_H * 0.087;
+const CENTER_RADIUS = PITCH_H * 0.087;
 
-/** Pino do jogador. */
-const PIN_RADIUS = 85;
-const PIN_RING = 10;
-const PIN_TIP = 34;
-const MIN_SIDE_MARGIN = 150;
-const MIN_GAP = 30;
-
-const NAME_FILL = "#1F4D12";
+/** Jogador. */
+const CIRCLE_DIAMETER = 190;
+const CIRCLE_MIN_DIAMETER = 150;
+const CIRCLE_RING = 8;
+const MIN_LABEL_GAP = 12;
+const NAME_SIZE_MAX = 30;
+const NAME_SIZE_MIN = 22;
 
 const FONT_STACK =
   'Aptos, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-const NAME_STACK =
-  '"Bebas Neue", "Oswald", "Arial Narrow", Impact, sans-serif';
 
 function font(weight: number | string, size: number): string {
   return `${weight} ${size}px ${FONT_STACK}`;
-}
-
-function nameFont(size: number): string {
-  return `700 ${size}px ${NAME_STACK}`;
 }
 
 export interface StoriesImageInput {
@@ -68,28 +74,7 @@ export interface StoriesImageResult {
 }
 
 /* ------------------------------------------------------------------ */
-/* Geometria do campo                                                  */
-/* ------------------------------------------------------------------ */
-
-function fieldWidthAt(y: number): number {
-  const ratio = (y - PITCH_TOP) / PITCH_HEIGHT;
-  return PITCH_TOP_WIDTH + (PITCH_BOTTOM_WIDTH - PITCH_TOP_WIDTH) * ratio;
-}
-
-function fieldLeftAt(y: number): number {
-  return W / 2 - fieldWidthAt(y) / 2;
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace("#", "");
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-/* ------------------------------------------------------------------ */
-/* Desenho                                                             */
+/* Auxiliares de desenho                                               */
 /* ------------------------------------------------------------------ */
 
 function roundRect(
@@ -122,156 +107,129 @@ function drawCover(
   ctx.drawImage(img, cx - width / 2, cy - height / 2, width, height);
 }
 
-/** Nome em maiúsculas; longo vira "LUCAS P.". */
-function fitName(
+function drawCircularLogo(
   ctx: CanvasRenderingContext2D,
-  rawName: string,
+  img: HTMLImageElement,
+  cx: number,
+  cy: number,
+  diameter: number,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, diameter / 2, 0, Math.PI * 2);
+  ctx.clip();
+  drawCover(ctx, img, cx, cy, diameter);
+  ctx.restore();
+}
+
+/** Texto com espaçamento entre letras, centralizado. */
+function drawSpacedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  baselineY: number,
+  spacing: number,
+): void {
+  const chars = [...text];
+  const widths = chars.map((char) => ctx.measureText(char).width);
+  const total =
+    widths.reduce((sum, width) => sum + width, 0) + spacing * (chars.length - 1);
+  let x = centerX - total / 2;
+  ctx.textAlign = "left";
+  chars.forEach((char, index) => {
+    ctx.fillText(char, x, baselineY);
+    x += widths[index] + spacing;
+  });
+  ctx.textAlign = "center";
+}
+
+interface NameLayout {
+  text: string;
+  size: number;
+  boxWidth: number;
+  boxHeight: number;
+}
+
+/** Nome do jogador: completo, reduzido ou "Nome S." — sem cortar. */
+function layoutName(
+  ctx: CanvasRenderingContext2D,
+  name: string,
   maxWidth: number,
-): { text: string; size: number } {
-  const name = rawName.trim().toUpperCase();
+): NameLayout {
   const measure = (value: string, size: number) => {
-    ctx.font = nameFont(size);
+    ctx.font = font("bold", size);
     return ctx.measureText(value).width;
   };
 
-  if (measure(name, 46) <= maxWidth) return { text: name, size: 46 };
-  if (measure(name, 40) <= maxWidth) return { text: name, size: 40 };
+  let size = NAME_SIZE_MAX;
+  while (size > NAME_SIZE_MIN && measure(name, size) > maxWidth - 24) size -= 1;
 
-  const parts = name.split(/\s+/).filter(Boolean);
-  const short =
-    parts.length > 1
-      ? `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`
-      : parts[0] ?? name;
+  let text = name;
+  if (measure(text, size) > maxWidth - 24) {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    const short =
+      parts.length > 1
+        ? `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`
+        : (parts[0] ?? name);
+    text = short;
+    size = NAME_SIZE_MAX;
+    while (size > NAME_SIZE_MIN && measure(text, size) > maxWidth - 24) {
+      size -= 1;
+    }
+  }
 
-  let size = 46;
-  while (size > 34 && measure(short, size) > maxWidth) size -= 2;
-  return { text: short, size };
+  const textWidth = Math.min(maxWidth - 24, measure(text, size));
+  return {
+    text,
+    size,
+    boxWidth: textWidth + 24,
+    boxHeight: size + 12,
+  };
 }
 
-/** Pino de mapa: ponta branca, foto redonda e nome sobre a ponta. */
-function drawPlayerPin(
+function drawNameChip(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  player: DrawPlayer,
-  photo: HTMLImageElement | null,
-  jersey: string,
-  maxNameWidth: number,
+  layout: NameLayout,
+  centerX: number,
+  topY: number,
 ): void {
-  const tipY = y + PIN_RADIUS + 34;
+  const x = Math.min(
+    Math.max(6, centerX - layout.boxWidth / 2),
+    W - 6 - layout.boxWidth,
+  );
 
-  // Sombra oval no gramado
   ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x, tipY + 8, 38, 11, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  roundRect(ctx, x, topY, layout.boxWidth, layout.boxHeight, 12);
+  ctx.fillStyle = NAME_FILL;
   ctx.fill();
-  ctx.restore();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 2;
+  ctx.stroke();
 
-  // Ponta triangular branca
-  ctx.beginPath();
-  ctx.moveTo(x - 26, y + PIN_RADIUS - 26);
-  ctx.lineTo(x + 26, y + PIN_RADIUS - 26);
-  ctx.lineTo(x, tipY);
-  ctx.closePath();
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fill();
-
-  // Círculo branco
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.30)";
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 4;
-  ctx.beginPath();
-  ctx.arc(x, y, PIN_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fill();
-  ctx.restore();
-
-  // Foto (ou iniciais na cor do time)
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, PIN_RADIUS - PIN_RING, 0, Math.PI * 2);
-  ctx.clip();
-  if (photo) {
-    drawCover(ctx, photo, x, y, (PIN_RADIUS - PIN_RING) * 2);
-  } else {
-    ctx.fillStyle = "#F3F6F4";
-    ctx.fillRect(
-      x - PIN_RADIUS,
-      y - PIN_RADIUS,
-      PIN_RADIUS * 2,
-      PIN_RADIUS * 2,
-    );
-    ctx.fillStyle = jersey;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = font("bold", Math.round((PIN_RADIUS - PIN_RING) * 0.8));
-    ctx.fillText(
-      nameInitials(player.playerName),
-      x,
-      y + 2,
-    );
-  }
-  ctx.restore();
-
-  // Nome sobre a ponta do pino
-  const { text, size } = fitName(ctx, player.playerName, maxNameWidth);
-  ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.font = nameFont(size);
-
-  ctx.shadowColor = "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetY = 2;
-  ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = 6;
-  ctx.strokeText(text, x, y + PIN_RADIUS + 12);
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
-  ctx.fillStyle = NAME_FILL;
-  ctx.fillText(text, x, y + PIN_RADIUS + 12);
+  ctx.fillStyle = NAME_TEXT;
+  ctx.font = font("bold", layout.size);
+  ctx.fillText(
+    layout.text,
+    x + layout.boxWidth / 2,
+    topY + layout.boxHeight / 2 + 1,
+  );
   ctx.restore();
   ctx.textBaseline = "alphabetic";
 }
 
-/** Curva suave da faixa: pontas 20 px mais recuadas, simétrica. */
-function bandOffset(index: number, count: number): number {
-  if (count < 3) return 0;
-  const depth = Math.min(index, count - 1 - index);
-  if (depth === 0) return 20;
-  if (depth === 1) return 10;
-  return 0;
-}
+/* ------------------------------------------------------------------ */
+/* Geração                                                             */
+/* ------------------------------------------------------------------ */
 
-/**
- * Escalação do time para os Stories (1080x1920), estilo arte de time amador:
- * campo alto, pinos com foto e nome, cabeçalho em caixas e fundo de estádio.
- */
 export async function generateStoriesImage(
   input: StoriesImageInput,
 ): Promise<StoriesImageResult> {
-  const jersey = teamJerseyColor(input.team.teamNumber);
-  const lightJersey = isLightColor(jersey);
-  const rightSmoke = input.team.teamNumber === 1 ? "#C0392B" : APP_GREEN;
-
-  if (typeof document !== "undefined" && "fonts" in document) {
-    try {
-      await document.fonts.load('46px "Bebas Neue"');
-      await document.fonts.load('700 46px "Bebas Neue"');
-    } catch {
-      // Sem a fonte condensada, usa a pilha de fallback.
-    }
-  }
-
   const [groupImg, appImg] = await Promise.all([
     input.groupLogo ? loadImage(input.groupLogo) : Promise.resolve(null),
     loadImage(APP_LOGO),
   ]);
-  const brandImg = groupImg ?? appImg;
 
   const photos = new Map<string, HTMLImageElement | null>();
   await Promise.all(
@@ -293,257 +251,238 @@ export async function generateStoriesImage(
   ctx.imageSmoothingQuality = "high";
   ctx.textBaseline = "alphabetic";
 
-  /* ---------------------------------------------------------------- */
-  /* Fundo: estádio escuro, refletores e fumaça                        */
-  /* ---------------------------------------------------------------- */
-  const base = ctx.createLinearGradient(0, 0, 0, H);
-  base.addColorStop(0, "#050E09");
-  base.addColorStop(0.5, "#0B1F15");
-  base.addColorStop(1, "#050E09");
-  ctx.fillStyle = base;
+  // Fundo verde muito escuro
+  const background = ctx.createLinearGradient(0, 0, 0, H);
+  background.addColorStop(0, BG_TOP);
+  background.addColorStop(1, BG_BOTTOM);
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, W, H);
 
-  // Fumaça subindo dos lados
-  for (const column of [0, 1]) {
-    const color = column === 0 ? jersey : rightSmoke;
-    const cx = column === 0 ? 90 : W - 90;
-    for (const [offsetY, radius, alpha] of [
-      [640, 300, 0.26],
-      [940, 340, 0.22],
-      [1240, 300, 0.18],
-    ] as Array<[number, number, number]>) {
-      const smoke = ctx.createRadialGradient(
-        cx,
-        offsetY,
-        20,
-        cx,
-        offsetY,
-        radius,
-      );
-      smoke.addColorStop(0, hexToRgba(color, alpha));
-      smoke.addColorStop(1, hexToRgba(color, 0));
-      ctx.fillStyle = smoke;
-      ctx.fillRect(0, 0, W, H);
-    }
-  }
-
-  // Refletores nos cantos de cima
-  for (const cx of [74, W - 74]) {
-    const glow = ctx.createRadialGradient(cx, 78, 10, cx, 78, 210);
-    glow.addColorStop(0, "rgba(255,248,214,0.55)");
-    glow.addColorStop(0.35, "rgba(255,248,214,0.14)");
-    glow.addColorStop(1, "rgba(255,248,214,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.beginPath();
-    ctx.arc(cx, 78, 20, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,252,235,0.95)";
-    ctx.fill();
-  }
-
   /* ---------------------------------------------------------------- */
-  /* Cabeçalho: logos + 3 caixas empilhadas                            */
+  /* Cabeçalho (150 a 400)                                             */
   /* ---------------------------------------------------------------- */
+  const logoDiameter = 150;
+  const logoY = (HEADER_TOP + HEADER_BOTTOM) / 2;
+  const brandImg = groupImg ?? appImg;
+
   if (brandImg) {
-    for (const cx of [105, W - 105]) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, 280, 85, 0, Math.PI * 2);
-      ctx.clip();
-      drawCover(ctx, brandImg, cx, 280, 170);
-      ctx.restore();
-    }
+    drawCircularLogo(
+      ctx,
+      brandImg,
+      PITCH_LEFT + logoDiameter / 2,
+      logoY,
+      logoDiameter,
+    );
+    drawCircularLogo(
+      ctx,
+      brandImg,
+      PITCH_RIGHT - logoDiameter / 2,
+      logoY,
+      logoDiameter,
+    );
   }
 
-  const boxFill = "rgba(6,18,12,0.72)";
+  const blockName = 46;
+  const blockSpaced = 34;
+  const blockBand = 76;
+  const blockScheme = 34;
+  const gaps = 16;
+  const totalHeight =
+    blockName + blockSpaced + blockBand + blockScheme + gaps * 3;
+  let y = HEADER_TOP + (HEADER_BOTTOM - HEADER_TOP - totalHeight) / 2;
 
-  // 1) TIME X na cor do time
-  const timeBoxW = 250;
-  roundRect(ctx, W / 2 - timeBoxW / 2, HEADER_TOP + 10, timeBoxW, 66, 16);
-  ctx.fillStyle = jersey;
-  ctx.fill();
+  // Nome do grupo
+  let groupSize = 42;
+  ctx.font = font("bold", groupSize);
+  while (groupSize > 24 && ctx.measureText(input.groupName).width > 620) {
+    groupSize -= 2;
+    ctx.font = font("bold", groupSize);
+  }
   ctx.textAlign = "center";
-  ctx.fillStyle = lightJersey ? "#14251C" : "#FFFFFF";
-  ctx.font = font("bold", 42);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText(input.groupName, W / 2, y + 34);
+  y += blockName + gaps;
+
+  // ESCALAÇÃO em dourado, com espaçamento
+  ctx.fillStyle = GOLD;
+  ctx.font = font(600, 28);
+  drawSpacedText(ctx, "ESCALAÇÃO", W / 2, y + 25, 9);
+  y += blockSpaced + gaps;
+
+  // Faixa do time
+  const teamColor = teamJerseyColor(input.team.teamNumber);
+  const bandW = 400;
+  const bandX = W / 2 - bandW / 2;
+  roundRect(ctx, bandX, y, bandW, blockBand, blockBand / 2);
+  ctx.fillStyle = teamColor;
+  ctx.fill();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = isLightColor(teamColor) ? "#14261E" : "#FFFFFF";
+  ctx.font = font("bold", 44);
   ctx.fillText(
     `TIME ${teamLetter(input.team.teamNumber)}`,
     W / 2,
-    HEADER_TOP + 10 + 45,
+    y + blockBand / 2 + 1,
+  );
+  ctx.textBaseline = "alphabetic";
+  y += blockBand + gaps;
+
+  // Esquema e data
+  ctx.fillStyle = "#E8EEEA";
+  ctx.font = font(500, 30);
+  ctx.fillText(
+    `Esquema ${formatEsquema(input.team)} · ${input.dateLabel}`,
+    W / 2,
+    y + 25,
   );
 
-  // 2) Nome do grupo como título
-  let nameSize = 46;
-  ctx.font = font("bold", nameSize);
-  while (nameSize > 24 && ctx.measureText(input.groupName).width > 560) {
-    nameSize -= 2;
-    ctx.font = font("bold", nameSize);
-  }
-  const nameWidth = Math.min(
-    620,
-    Math.max(320, ctx.measureText(input.groupName).width + 56),
-  );
-  roundRect(ctx, W / 2 - nameWidth / 2, HEADER_TOP + 88, nameWidth, 92, 18);
-  ctx.fillStyle = boxFill;
-  ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillText(input.groupName, W / 2, HEADER_TOP + 88 + 60);
-
-  // 3) Esquema e data
-  const infoText = `Esquema ${formatEsquema(input.team)} · ${input.dateLabel}`;
-  ctx.font = font(600, 26);
-  const infoWidth = Math.min(560, ctx.measureText(infoText).width + 48);
-  roundRect(ctx, W / 2 - infoWidth / 2, HEADER_TOP + 192, infoWidth, 58, 16);
-  ctx.fillStyle = boxFill;
-  ctx.fill();
-  ctx.fillStyle = "#DCE7DF";
-  ctx.fillText(infoText, W / 2, HEADER_TOP + 192 + 38);
+  // Linha dourada
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(PITCH_LEFT, GOLD_LINE_Y);
+  ctx.lineTo(PITCH_RIGHT, GOLD_LINE_Y);
+  ctx.stroke();
 
   /* ---------------------------------------------------------------- */
-  /* Campo alto com marcações discretas                                */
+  /* Campo (70..1010 x 460..1640)                                      */
   /* ---------------------------------------------------------------- */
   const pitchGradient = ctx.createLinearGradient(0, PITCH_TOP, 0, PITCH_BOTTOM);
-  pitchGradient.addColorStop(0, "#5DBB2F");
-  pitchGradient.addColorStop(0.55, "#4FA926");
-  pitchGradient.addColorStop(1, "#3E9A1F");
-
-  // Sombra embaixo do campo
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(
-    W / 2,
-    PITCH_BOTTOM + 14,
-    PITCH_BOTTOM_WIDTH / 2 - 20,
-    22,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fillStyle = "rgba(0,0,0,0.45)";
-  ctx.fill();
-  ctx.restore();
-
-  ctx.beginPath();
-  ctx.moveTo(fieldLeftAt(PITCH_TOP), PITCH_TOP);
-  ctx.lineTo(fieldLeftAt(PITCH_TOP) + fieldWidthAt(PITCH_TOP), PITCH_TOP);
-  ctx.lineTo(
-    fieldLeftAt(PITCH_BOTTOM) + fieldWidthAt(PITCH_BOTTOM),
-    PITCH_BOTTOM,
-  );
-  ctx.lineTo(fieldLeftAt(PITCH_BOTTOM), PITCH_BOTTOM);
-  ctx.closePath();
+  pitchGradient.addColorStop(0, PITCH_TOP_COLOR);
+  pitchGradient.addColorStop(1, PITCH_BOTTOM_COLOR);
   ctx.fillStyle = pitchGradient;
-  ctx.fill();
+  ctx.fillRect(PITCH_LEFT, PITCH_TOP, PITCH_W, PITCH_H);
 
   // Listras horizontais suaves
   const stripes = 12;
-  const stripeHeight = PITCH_HEIGHT / stripes;
+  const stripeH = PITCH_H / stripes;
   for (let index = 1; index < stripes; index += 2) {
-    const y0 = PITCH_TOP + index * stripeHeight;
-    const y1 = y0 + stripeHeight;
-    ctx.beginPath();
-    ctx.moveTo(fieldLeftAt(y0), y0);
-    ctx.lineTo(fieldLeftAt(y0) + fieldWidthAt(y0), y0);
-    ctx.lineTo(fieldLeftAt(y1) + fieldWidthAt(y1), y1);
-    ctx.lineTo(fieldLeftAt(y1), y1);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
-    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.045)";
+    ctx.fillRect(
+      PITCH_LEFT,
+      PITCH_TOP + index * stripeH,
+      PITCH_W,
+      stripeH,
+    );
   }
 
-  // Marcações finas e discretas
-  const lineColor = "rgba(255,255,255,0.8)";
-  ctx.strokeStyle = lineColor;
-  ctx.lineWidth = 3;
+  // Marcações
+  ctx.strokeStyle = LINE_COLOR;
+  ctx.fillStyle = LINE_COLOR;
+  ctx.lineWidth = 5;
 
-  ctx.beginPath();
-  ctx.moveTo(fieldLeftAt(PITCH_TOP), PITCH_TOP);
-  ctx.lineTo(fieldLeftAt(PITCH_TOP) + fieldWidthAt(PITCH_TOP), PITCH_TOP);
-  ctx.lineTo(
-    fieldLeftAt(PITCH_BOTTOM) + fieldWidthAt(PITCH_BOTTOM),
-    PITCH_BOTTOM,
-  );
-  ctx.lineTo(fieldLeftAt(PITCH_BOTTOM), PITCH_BOTTOM);
-  ctx.closePath();
-  ctx.stroke();
+  ctx.strokeRect(PITCH_LEFT, PITCH_TOP, PITCH_W, PITCH_H);
 
-  const midY = (PITCH_TOP + PITCH_BOTTOM) / 2;
+  const midY = PITCH_TOP + PITCH_H / 2;
   ctx.beginPath();
-  ctx.moveTo(fieldLeftAt(midY), midY);
-  ctx.lineTo(fieldLeftAt(midY) + fieldWidthAt(midY), midY);
+  ctx.moveTo(PITCH_LEFT, midY);
+  ctx.lineTo(PITCH_RIGHT, midY);
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(W / 2, midY, ARC_RADIUS, 0, Math.PI * 2);
+  ctx.arc(W / 2, midY, CENTER_RADIUS, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(W / 2, midY, 6, 0, Math.PI * 2);
-  ctx.fillStyle = lineColor;
+  ctx.arc(W / 2, midY, 7, 0, Math.PI * 2);
   ctx.fill();
+
+  const penaltyW = PENALTY_AREA_WIDTH;
+  const goalAreaW = GOAL_AREA_WIDTH;
 
   for (const isBottom of [true, false]) {
     const lineY = isBottom ? PITCH_BOTTOM : PITCH_TOP;
     const direction = isBottom ? -1 : 1;
 
-    const backY = lineY + direction * PENALTY_AREA_DEPTH;
-    const areaFrontW = PENALTY_AREA_WIDTH_PCT * fieldWidthAt(lineY);
-    const areaBackW = PENALTY_AREA_WIDTH_PCT * fieldWidthAt(backY);
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - areaFrontW / 2, lineY);
-    ctx.lineTo(W / 2 + areaFrontW / 2, lineY);
-    ctx.lineTo(W / 2 + areaBackW / 2, backY);
-    ctx.lineTo(W / 2 - areaBackW / 2, backY);
-    ctx.closePath();
-    ctx.stroke();
-
-    const goalAreaBackY = lineY + direction * GOAL_AREA_DEPTH;
-    const goalAreaFrontW = GOAL_AREA_WIDTH_PCT * fieldWidthAt(lineY);
-    const goalAreaBackW = GOAL_AREA_WIDTH_PCT * fieldWidthAt(goalAreaBackY);
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - goalAreaFrontW / 2, lineY);
-    ctx.lineTo(W / 2 + goalAreaFrontW / 2, lineY);
-    ctx.lineTo(W / 2 + goalAreaBackW / 2, goalAreaBackY);
-    ctx.lineTo(W / 2 - goalAreaBackW / 2, goalAreaBackY);
-    ctx.closePath();
-    ctx.stroke();
-
+    // Grande área
+    ctx.strokeRect(
+      W / 2 - penaltyW / 2,
+      isBottom ? lineY - PENALTY_AREA_DEPTH : lineY,
+      penaltyW,
+      PENALTY_AREA_DEPTH,
+    );
+    // Pequena área
+    ctx.strokeRect(
+      W / 2 - goalAreaW / 2,
+      isBottom ? lineY - GOAL_AREA_DEPTH : lineY,
+      goalAreaW,
+      GOAL_AREA_DEPTH,
+    );
+    // Marca do pênalti
     const spotY = lineY + direction * PENALTY_SPOT_DEPTH;
     ctx.beginPath();
-    ctx.arc(W / 2, spotY, 5, 0, Math.PI * 2);
-    ctx.fillStyle = lineColor;
+    ctx.arc(W / 2, spotY, 6, 0, Math.PI * 2);
     ctx.fill();
 
-    const dy = Math.abs(backY - spotY);
-    const dx = Math.sqrt(Math.max(0, ARC_RADIUS * ARC_RADIUS - dy * dy));
-    if (dx > 0) {
-      const angleA = Math.atan2(isBottom ? -dy : dy, dx);
-      const angleB = Math.atan2(isBottom ? -dy : dy, -dx);
+    // Meia-lua (só a parte fora da área)
+    const outside = PENALTY_AREA_DEPTH - PENALTY_SPOT_DEPTH;
+    const offset = Math.sqrt(
+      Math.max(0, ARC_RADIUS * ARC_RADIUS - outside * outside),
+    );
+    const startAngle = Math.atan2(direction * outside, offset);
+    const endAngle = Math.atan2(direction * outside, -offset);
+    ctx.beginPath();
+    if (isBottom) {
+      ctx.arc(W / 2, spotY, ARC_RADIUS, startAngle, endAngle, true);
+    } else {
+      ctx.arc(W / 2, spotY, ARC_RADIUS, startAngle, endAngle, false);
+    }
+    ctx.stroke();
+  }
+
+  // Arcos de escanteio
+  const cornerR = 30;
+  const corners: Array<[number, number, number, number]> = [
+    [PITCH_LEFT, PITCH_TOP, 0, Math.PI / 2],
+    [PITCH_RIGHT, PITCH_TOP, Math.PI / 2, Math.PI],
+    [PITCH_LEFT, PITCH_BOTTOM, -Math.PI / 2, 0],
+    [PITCH_RIGHT, PITCH_BOTTOM, Math.PI, Math.PI * 1.5],
+  ];
+  for (const [x, cy, start, end] of corners) {
+    ctx.beginPath();
+    ctx.arc(x, cy, cornerR, start, end);
+    ctx.stroke();
+  }
+
+  // Gols com rede desenhada para fora do campo
+  const goalW = 240;
+  const goalDepth = 36;
+  for (const isBottom of [true, false]) {
+    const lineY = isBottom ? PITCH_BOTTOM : PITCH_TOP;
+    const netY = isBottom ? lineY : lineY - goalDepth;
+    const goalX = W / 2 - goalW / 2;
+
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(goalX, lineY);
+    ctx.lineTo(goalX, netY);
+    ctx.lineTo(goalX + goalW, netY);
+    ctx.lineTo(goalX + goalW, lineY);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
+    ctx.lineWidth = 1.5;
+    for (let x = goalX + 24; x < goalX + goalW; x += 24) {
       ctx.beginPath();
-      if (isBottom) {
-        ctx.arc(W / 2, spotY, ARC_RADIUS, angleA, angleB, true);
-      } else {
-        ctx.arc(W / 2, spotY, ARC_RADIUS, angleA, angleB, false);
-      }
+      ctx.moveTo(x, netY);
+      ctx.lineTo(x, lineY);
+      ctx.stroke();
+    }
+    for (let netLine = 12; netLine < goalDepth; netLine += 12) {
+      const yLine = isBottom ? lineY + netLine : lineY - netLine;
+      ctx.beginPath();
+      ctx.moveTo(goalX, yLine);
+      ctx.lineTo(goalX + goalW, yLine);
       ctx.stroke();
     }
   }
 
-  // Vinheta leve
-  const vignette = ctx.createRadialGradient(
-    W / 2,
-    H / 2,
-    560,
-    W / 2,
-    H / 2,
-    1200,
-  );
-  vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(0,0,0,0.26)");
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, W, H);
-
   /* ---------------------------------------------------------------- */
-  /* Jogadores em pino                                                 */
+  /* Jogadores                                                         */
   /* ---------------------------------------------------------------- */
   const byPosition = new Map<Position, DrawPlayer[]>();
   for (const player of input.team.players) {
@@ -564,88 +503,157 @@ export async function generateStoriesImage(
   const outfield = (["Zagueiro", "Meia", "Atacante"] as Position[]).filter(
     (position) => (byPosition.get(position)?.length ?? 0) > 0,
   );
+  const hasGoalkeeper = (byPosition.get("Goleiro")?.length ?? 0) > 0;
 
-  const linePcts =
-    outfield.length >= 3
-      ? [0.25, 0.5, 0.76]
-      : outfield.length === 2
-        ? [0.3, 0.7]
-        : [0.5];
+  const orderedBands: Position[] = hasGoalkeeper
+    ? ["Goleiro", ...outfield]
+    : [...outfield];
 
-  const bands: Array<{ position: Position; y: number }> = [];
-
-  const goalkeeper = byPosition.get("Goleiro") ?? [];
-  if (goalkeeper.length > 0) {
-    bands.push({
-      position: "Goleiro",
-      y: PITCH_BOTTOM - PITCH_HEIGHT * 0.06,
-    });
-  }
-  outfield.forEach((position, index) => {
-    bands.push({
-      position,
-      y: PITCH_BOTTOM - PITCH_HEIGHT * linePcts[index],
-    });
-  });
+  // Faixas com a mesma distância vertical: goleiro 9%, atacantes 80%.
+  const firstPct = hasGoalkeeper ? 0.09 : 0.2;
+  const lastPct = 0.8;
+  const bandPcts =
+    orderedBands.length <= 1
+      ? [0.5]
+      : orderedBands.map(
+          (_, index) =>
+            firstPct + ((lastPct - firstPct) * index) / (orderedBands.length - 1),
+        );
 
   const XPCT: Record<number, number[]> = {
     1: [0.5],
-    2: [0.32, 0.68],
-    3: [0.2, 0.5, 0.8],
-    4: [0.15, 0.38, 0.62, 0.85],
+    2: [0.35, 0.65],
+    3: [0.25, 0.5, 0.75],
+    4: [0.2, 0.4, 0.6, 0.8],
   };
 
-  for (const band of bands) {
-    const players = byPosition.get(band.position) ?? [];
-    if (players.length === 0) continue;
+  // Diâmetro único: diminui se uma faixa não couber (mínimo 150).
+  let diameter = CIRCLE_DIAMETER;
+
+  // Com 4 faixas (goleiro + 3 linhas) o nome do goleiro fica acima do círculo:
+  // um diâmetro um pouco menor mantém os nomes vizinhos sem sobreposição.
+  const bandSpacing =
+    orderedBands.length > 1
+      ? (PITCH_H * (lastPct - firstPct)) / (orderedBands.length - 1)
+      : PITCH_H;
+  if (orderedBands.length >= 4) {
+    diameter = Math.min(diameter, Math.floor(bandSpacing - 112));
+  }
+  const labelGap = orderedBands.length >= 4 ? 4 : 6;
+  for (const position of orderedBands) {
+    const count = byPosition.get(position)?.length ?? 0;
+    if (count < 2) continue;
+    const pcts = XPCT[count];
+    if (pcts) {
+      const minSpacing =
+        Math.min(...pcts.slice(1).map((pct, index) => pct - pcts[index])) *
+        PITCH_W;
+      diameter = Math.min(diameter, minSpacing - MIN_LABEL_GAP);
+    } else {
+      const spacing = (0.6 * PITCH_W) / (count - 1);
+      diameter = Math.min(diameter, spacing - MIN_LABEL_GAP);
+    }
+  }
+  diameter = Math.max(CIRCLE_MIN_DIAMETER, Math.min(CIRCLE_DIAMETER, diameter));
+  const radius = diameter / 2;
+
+  orderedBands.forEach((position, bandIndex) => {
+    const players = byPosition.get(position) ?? [];
+    if (players.length === 0) return;
 
     const count = players.length;
-    const width = fieldWidthAt(band.y);
-    const left = fieldLeftAt(band.y);
-
-    const xPcts =
+    const centerY = PITCH_BOTTOM - PITCH_H * bandPcts[bandIndex];
+    const pcts =
       XPCT[count] ??
       Array.from(
         { length: count },
-        (_, index) => 0.15 + (0.7 * index) / (count - 1),
+        (_, index) => 0.2 + (0.6 * index) / (count - 1),
       );
 
-    const xs = xPcts.map((pct) => {
-      const x = left + pct * width;
-      return Math.min(
-        left + width - MIN_SIDE_MARGIN,
-        Math.max(left + MIN_SIDE_MARGIN, x),
-      );
-    });
+    // Duplas na mesma altura; trio com o do meio 15 px à frente.
+    const offsets =
+      count === 3 ? [0, -15, 0] : new Array<number>(count).fill(0);
+
+    const xs = pcts.map((pct) => PITCH_LEFT + pct * PITCH_W);
 
     players.forEach((player, index) => {
       const x = xs[index];
-      const y = band.y + bandOffset(index, count);
+      const cy = centerY + (offsets[index] ?? 0);
       const photo = photos.get(player.playerId) ?? null;
 
+      // Círculo com sombra, borda branca e fundo claro
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      ctx.beginPath();
+      ctx.arc(x, cy, radius + CIRCLE_RING, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = PLAYER_FILL;
+      ctx.fillRect(x - radius, cy - radius, radius * 2, radius * 2);
+      if (photo) {
+        drawCover(ctx, photo, x, cy, radius * 2);
+      } else {
+        ctx.fillStyle = PLAYER_INITIALS;
+        ctx.textAlign = "center";
+        ctx.font = font("bold", Math.round(radius * 0.78));
+        ctx.fillText(nameInitials(player.playerName), x, cy + radius * 0.27);
+      }
+      ctx.restore();
+
+      // Nome em etiqueta escura com borda dourada
       const neighborGap = (() => {
-        if (count === 1) return 420;
-        const distances: number[] = [];
-        if (index > 0) distances.push(Math.abs(x - xs[index - 1]));
-        if (index < count - 1) distances.push(Math.abs(xs[index + 1] - x));
-        return distances.length > 0 ? Math.min(...distances) : 420;
+        if (count === 1) return PITCH_W * 0.45;
+        const gaps: number[] = [];
+        if (index > 0) gaps.push(x - xs[index - 1]);
+        if (index < count - 1) gaps.push(xs[index + 1] - x);
+        return gaps.length > 0 ? Math.min(...gaps) : PITCH_W * 0.45;
       })();
-      const maxNameWidth = Math.min(400, Math.max(150, neighborGap - 12));
+      const maxLabelWidth = Math.min(420, Math.max(150, neighborGap - 10));
+      const layout = layoutName(ctx, player.playerName, maxLabelWidth);
 
-      drawPlayerPin(ctx, x, y, player, photo, jersey, maxNameWidth);
+      const labelAbove = position === "Goleiro";
+      const topY = labelAbove
+        ? cy - radius - CIRCLE_RING - labelGap - layout.boxHeight
+        : cy + radius + CIRCLE_RING + labelGap;
+
+      drawNameChip(ctx, layout, x, topY);
     });
-  }
+  });
 
   /* ---------------------------------------------------------------- */
-  /* Rodapé                                                            */
+  /* Rodapé (acima dos 200 px finais)                                  */
   /* ---------------------------------------------------------------- */
+  const footerY = 1698;
   const footerText = `Feito com o app ${APP_NAME}`;
-  ctx.font = font(500, 19);
-  const footerWidth = ctx.measureText(footerText).width;
+  ctx.font = font(500, 24);
+  const footerTextWidth = ctx.measureText(footerText).width;
+  const logoSize = 30;
+  const totalFooter = logoSize + 12 + footerTextWidth;
+  const footerStart = (W - totalFooter) / 2;
+
+  if (appImg) {
+    drawCircularLogo(
+      ctx,
+      appImg,
+      footerStart + logoSize / 2,
+      footerY,
+      logoSize,
+    );
+  }
   ctx.textAlign = "left";
-  ctx.fillStyle = "#A9BCAF";
-  ctx.fillText(footerText, (W - footerWidth) / 2, SAFE_BOTTOM - 10);
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#AFC4B8";
+  ctx.fillText(footerText, footerStart + logoSize + 12, footerY + 1);
   ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((result) => {
