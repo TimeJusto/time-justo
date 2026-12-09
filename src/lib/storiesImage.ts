@@ -22,6 +22,20 @@ const PLAYER_INITIALS = "#14261E";
 const NAME_FILL = "#14261E";
 const NAME_TEXT = "#FFFFFF";
 
+/** Anel do time no medalhão/pino (não muda a faixa TIME X). */
+const RING_COLORS: Record<number, string> = {
+  1: "#2E9E4F",
+  2: "#2F6FD6",
+  3: "#D64545",
+  4: "#E8B923",
+};
+const APP_GREEN_RING = "#2E7D4F";
+
+function ringColor(teamNumber: number): string {
+  return RING_COLORS[teamNumber] ?? APP_GREEN_RING;
+}
+
+
 /** Área segura dos Stories: nada importante nos 140 px de cima e 200 de baixo. */
 const HEADER_TOP = 150;
 const HEADER_BOTTOM = 400;
@@ -51,6 +65,17 @@ const CIRCLE_RING = 8;
 const MIN_LABEL_GAP = 12;
 const NAME_SIZE_MAX = 30;
 const NAME_SIZE_MIN = 22;
+
+/** Medalhão: círculo + pino + sombra + nome (alturas a partir do centro). */
+const PIN_TIP_HALF_WIDTH = 22;
+const PIN_TIP_HEIGHT = 26;
+const PIN_RING = 4;
+const PIN_APEX_OFFSET = CIRCLE_RING + PIN_TIP_HEIGHT + PIN_RING; // 38
+const SHADOW_CENTER_OFFSET = PIN_APEX_OFFSET + 8; // 46
+const SHADOW_RADIUS_Y = 8;
+const NAME_TOP_OFFSET = SHADOW_CENTER_OFFSET + SHADOW_RADIUS_Y + 4; // 58
+/** Trio: o jogador do meio fica 15 px à frente. */
+const TRIO_FORWARD = 15;
 
 const FONT_STACK =
   'Aptos, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -150,35 +175,48 @@ interface NameLayout {
   boxHeight: number;
 }
 
-/** Nome do jogador: completo, reduzido ou "Nome S." — sem cortar. */
+/** Largura do texto em maiúsculas com 1 px entre letras. */
+function measureSpaced(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  size: number,
+): number {
+  ctx.font = font("bold", size);
+  const chars = [...text];
+  return (
+    chars.reduce((sum, char) => sum + ctx.measureText(char).width, 0) +
+    (chars.length - 1)
+  );
+}
+
+/** Nome em MAIÚSCULAS: completo, 80% ou "NOME S." — sem cortar. */
 function layoutName(
   ctx: CanvasRenderingContext2D,
   name: string,
   maxWidth: number,
 ): NameLayout {
-  const measure = (value: string, size: number) => {
-    ctx.font = font("bold", size);
-    return ctx.measureText(value).width;
-  };
+  const value = name.trim().toUpperCase();
+  const limit = maxWidth - 24;
 
+  // Reduz até 80% do tamanho original antes de abreviar.
+  const minSize = Math.round(NAME_SIZE_MAX * 0.8);
   let size = NAME_SIZE_MAX;
-  while (size > NAME_SIZE_MIN && measure(name, size) > maxWidth - 24) size -= 1;
-
-  let text = name;
-  if (measure(text, size) > maxWidth - 24) {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    const short =
-      parts.length > 1
-        ? `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`
-        : (parts[0] ?? name);
-    text = short;
-    size = NAME_SIZE_MAX;
-    while (size > NAME_SIZE_MIN && measure(text, size) > maxWidth - 24) {
-      size -= 1;
-    }
+  while (size > minSize && measureSpaced(ctx, value, size) > limit) {
+    size -= 1;
   }
 
-  const textWidth = Math.min(maxWidth - 24, measure(text, size));
+  let text = value;
+  if (measureSpaced(ctx, text, size) > limit) {
+    const parts = value.split(/\s+/).filter(Boolean);
+    text =
+      parts.length > 1
+        ? `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`
+        : (parts[0] ?? value);
+    size = NAME_SIZE_MAX;
+    while (size > 20 && measureSpaced(ctx, text, size) > limit) size -= 1;
+  }
+
+  const textWidth = Math.min(limit, measureSpaced(ctx, text, size));
   return {
     text,
     size,
@@ -206,15 +244,21 @@ function drawNameChip(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.textAlign = "center";
+  // Texto em maiúsculas com 1 px entre letras
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillStyle = NAME_TEXT;
   ctx.font = font("bold", layout.size);
-  ctx.fillText(
-    layout.text,
-    x + layout.boxWidth / 2,
-    topY + layout.boxHeight / 2 + 1,
-  );
+  const chars = [...layout.text];
+  const widths = chars.map((char) => ctx.measureText(char).width);
+  const total =
+    widths.reduce((sum, width) => sum + width, 0) + (chars.length - 1);
+  let cx = x + layout.boxWidth / 2 - total / 2;
+  const textY = topY + layout.boxHeight / 2 + 1;
+  chars.forEach((char, index) => {
+    ctx.fillText(char, cx, textY);
+    cx += widths[index] + 1;
+  });
   ctx.restore();
   ctx.textBaseline = "alphabetic";
 }
@@ -527,42 +571,63 @@ export async function generateStoriesImage(
     4: [0.2, 0.4, 0.6, 0.8],
   };
 
-  // Diâmetro único: diminui se uma faixa não couber (mínimo 150).
-  let diameter = CIRCLE_DIAMETER;
+  const ring = ringColor(input.team.teamNumber);
 
-  // Com 4 faixas (goleiro + 3 linhas) o goleiro sobe para o nome caber dentro
-  // do campo; um diâmetro um pouco menor mantém os nomes vizinhos separados.
-  const bandSpacing =
-    orderedBands.length > 1
-      ? (PITCH_H * (lastPct - firstPct)) / (orderedBands.length - 1)
-      : PITCH_H;
-  if (orderedBands.length >= 4) {
-    diameter = Math.min(diameter, Math.floor(bandSpacing - 112));
-  }
-  const labelGap = orderedBands.length >= 4 ? 4 : 6;
+  // Diâmetro único: limitado pelo espaço horizontal (círculo + pino).
+  let diameter = CIRCLE_DIAMETER;
   for (const position of orderedBands) {
     const count = byPosition.get(position)?.length ?? 0;
     if (count < 2) continue;
     const pcts = XPCT[count];
-    if (pcts) {
-      const minSpacing =
-        Math.min(...pcts.slice(1).map((pct, index) => pct - pcts[index])) *
-        PITCH_W;
-      diameter = Math.min(diameter, minSpacing - MIN_LABEL_GAP);
-    } else {
-      const spacing = (0.6 * PITCH_W) / (count - 1);
-      diameter = Math.min(diameter, spacing - MIN_LABEL_GAP);
-    }
+    const minSpacing = pcts
+      ? Math.min(...pcts.slice(1).map((pct, index) => pct - pcts[index])) *
+        PITCH_W
+      : (0.6 * PITCH_W) / (count - 1);
+    diameter = Math.min(
+      diameter,
+      minSpacing - (2 * (CIRCLE_RING + PIN_RING) + 8),
+    );
   }
   diameter = Math.max(CIRCLE_MIN_DIAMETER, Math.min(CIRCLE_DIAMETER, diameter));
-  const radius = diameter / 2;
+
+  // Encaixe vertical: precisa caber o pino do jogador de baixo e o nome do de cima.
+  const maxChipHeight = NAME_SIZE_MAX + 12;
+  // Inclui o avanço do trio (o do meio sobe 15 px).
+  const requiredGap = (r: number) =>
+    2 * r +
+    (CIRCLE_RING + PIN_RING) +
+    NAME_TOP_OFFSET +
+    maxChipHeight +
+    TRIO_FORWARD +
+    6;
+
+  const nominalYs = bandPcts.map((pct) => PITCH_BOTTOM - PITCH_H * pct);
+  const bottomLimit = (r: number) =>
+    PITCH_BOTTOM - 6 - (r + NAME_TOP_OFFSET + maxChipHeight);
+
+  const layoutFor = (r: number): number[] => {
+    const ys = [...nominalYs];
+    ys[0] = Math.min(ys[0], bottomLimit(r));
+    for (let index = 1; index < ys.length; index += 1) {
+      ys[index] = Math.min(ys[index], ys[index - 1] - requiredGap(r));
+    }
+    return ys;
+  };
+
+  // Primeiro diminui os círculos; só depois desloca as faixas.
+  let radius = diameter / 2;
+  let bandYs = layoutFor(radius);
+  if (bandYs.some((value, index) => index > 0 && value < nominalYs[index] - 0.5)) {
+    radius = CIRCLE_MIN_DIAMETER / 2;
+    bandYs = layoutFor(radius);
+  }
 
   orderedBands.forEach((position, bandIndex) => {
     const players = byPosition.get(position) ?? [];
     if (players.length === 0) return;
 
     const count = players.length;
-    const centerY = PITCH_BOTTOM - PITCH_H * bandPcts[bandIndex];
+    const centerY = bandYs[bandIndex];
     const pcts =
       XPCT[count] ??
       Array.from(
@@ -572,37 +637,43 @@ export async function generateStoriesImage(
 
     // Duplas na mesma altura; trio com o do meio 15 px à frente.
     const offsets =
-      count === 3 ? [0, -15, 0] : new Array<number>(count).fill(0);
+      count === 3 ? [0, -TRIO_FORWARD, 0] : new Array<number>(count).fill(0);
 
     const xs = pcts.map((pct) => PITCH_LEFT + pct * PITCH_W);
 
     players.forEach((player, index) => {
       const x = xs[index];
-      // O goleiro sobe só o necessário para o nome ficar dentro do campo,
-      // acima da linha de fundo.
-      const gkMaxY =
-        PITCH_BOTTOM -
-        4 -
-        (NAME_SIZE_MAX + 12) -
-        labelGap -
-        radius -
-        CIRCLE_RING;
-      const rawY = centerY + (offsets[index] ?? 0);
-      const cy =
-        position === "Goleiro" ? Math.min(rawY, gkMaxY) : rawY;
+      const cy = centerY + (offsets[index] ?? 0);
       const photo = photos.get(player.playerId) ?? null;
+      const outerRadius = radius + CIRCLE_RING;
+      const ringRadius = outerRadius + PIN_RING;
 
-      // Círculo com sombra, borda branca e fundo claro
+      // Medalhão: anel fino do time em volta do círculo e da ponta, com sombra
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,0.35)";
       ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 4;
+      ctx.shadowOffsetY = 6;
       ctx.beginPath();
-      ctx.arc(x, cy, radius + CIRCLE_RING, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFFFFF";
+      ctx.arc(x, cy, ringRadius, 0, Math.PI * 2);
+      ctx.moveTo(x - (PIN_TIP_HALF_WIDTH + PIN_RING), cy + radius - 14);
+      ctx.lineTo(x, cy + radius + PIN_APEX_OFFSET);
+      ctx.lineTo(x + (PIN_TIP_HALF_WIDTH + PIN_RING), cy + radius - 14);
+      ctx.closePath();
+      ctx.fillStyle = ring;
       ctx.fill();
       ctx.restore();
 
+      // Borda branca (8 px) que termina na ponta triangular do pino
+      ctx.beginPath();
+      ctx.arc(x, cy, outerRadius, 0, Math.PI * 2);
+      ctx.moveTo(x - PIN_TIP_HALF_WIDTH, cy + radius - 10);
+      ctx.lineTo(x, cy + radius + CIRCLE_RING + PIN_TIP_HEIGHT);
+      ctx.lineTo(x + PIN_TIP_HALF_WIDTH, cy + radius - 10);
+      ctx.closePath();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+
+      // Foto (ou iniciais na cor do time) + brilho de vidro
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, cy, radius, 0, Math.PI * 2);
@@ -612,14 +683,57 @@ export async function generateStoriesImage(
       if (photo) {
         drawCover(ctx, photo, x, cy, radius * 2);
       } else {
-        ctx.fillStyle = PLAYER_INITIALS;
+        ctx.fillStyle = ring;
         ctx.textAlign = "center";
         ctx.font = font("bold", Math.round(radius * 0.78));
         ctx.fillText(nameInitials(player.playerName), x, cy + radius * 0.27);
       }
+
+      // Brilho: arco no terço de cima, branco 25% -> 0%
+      const chord = radius / 3;
+      const chordX = Math.sqrt(Math.max(0, radius * radius - chord * chord));
+      ctx.beginPath();
+      ctx.moveTo(x + chordX, cy - chord);
+      ctx.arc(
+        x,
+        cy,
+        radius,
+        Math.atan2(-chord, chordX),
+        Math.atan2(-chord, -chordX),
+        true,
+      );
+      ctx.closePath();
+      const shine = ctx.createLinearGradient(
+        0,
+        cy - radius,
+        0,
+        cy - chord,
+      );
+      shine.addColorStop(0, "rgba(255,255,255,0.25)");
+      shine.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = shine;
+      ctx.fill();
       ctx.restore();
 
-      // Nome em etiqueta escura com borda dourada
+      // Sombra no gramado, logo abaixo da ponta
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.3)";
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        cy + radius + SHADOW_CENTER_OFFSET,
+        35,
+        SHADOW_RADIUS_Y,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.fill();
+      ctx.restore();
+
+      // Nome (etiqueta) abaixo da sombra, para todos
       const neighborGap = (() => {
         if (count === 1) return PITCH_W * 0.45;
         const gaps: number[] = [];
@@ -629,10 +743,7 @@ export async function generateStoriesImage(
       })();
       const maxLabelWidth = Math.min(420, Math.max(150, neighborGap - 10));
       const layout = layoutName(ctx, player.playerName, maxLabelWidth);
-
-      // Nome abaixo do círculo, como nos outros jogadores.
-      const topY = cy + radius + CIRCLE_RING + labelGap;
-      drawNameChip(ctx, layout, x, topY);
+      drawNameChip(ctx, layout, x, cy + radius + NAME_TOP_OFFSET);
     });
   });
 
