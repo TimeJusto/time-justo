@@ -47,13 +47,24 @@ export function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /** Baixa um blob como arquivo. */
-export function downloadBlob(blob: Blob, fileName: string): void {
+export function downloadBlob(
+  blob: Blob,
+  fileName: string,
+  /** Adia a limpeza da URL (downloads em sequência no WebView). */
+  revokeDelayMs = 0,
+): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
+  link.rel = "noopener";
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+
+  if (revokeDelayMs > 0) {
+    window.setTimeout(() => URL.revokeObjectURL(url), revokeDelayMs);
+  } else {
+    URL.revokeObjectURL(url);
+  }
 }

@@ -305,7 +305,7 @@ export async function generateStoriesImage(
   /* ---------------------------------------------------------------- */
   /* Cabeçalho (150 a 400)                                             */
   /* ---------------------------------------------------------------- */
-  const logoDiameter = 150;
+  const logoDiameter = 190;
   const logoY = (HEADER_TOP + HEADER_BOTTOM) / 2;
   const brandImg = groupImg ?? appImg;
 
@@ -336,9 +336,14 @@ export async function generateStoriesImage(
   let y = HEADER_TOP + (HEADER_BOTTOM - HEADER_TOP - totalHeight) / 2;
 
   // Nome do grupo
+  // Espaço entre as logos (260..820), com folga: o texto não encosta nelas.
+  const groupMaxWidth = 544;
   let groupSize = 42;
   ctx.font = font("bold", groupSize);
-  while (groupSize > 24 && ctx.measureText(input.groupName).width > 620) {
+  while (
+    groupSize > 24 &&
+    ctx.measureText(input.groupName).width > groupMaxWidth
+  ) {
     groupSize -= 2;
     ctx.font = font("bold", groupSize);
   }

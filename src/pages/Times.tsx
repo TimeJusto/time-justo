@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
+  Loader2,
   MessageCircle,
   Save,
   Share2,
@@ -24,6 +26,8 @@ import { ValidationPanel } from "@/components/validation-panel";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ShareDialog } from "@/components/share-dialog";
 import { StoriesDialog } from "@/components/stories-dialog";
+import { buildStoriesImage } from "@/lib/storiesExport";
+import { downloadBlob } from "@/lib/imageUtils";
 
 function DiagnosticItem({ label, value }: { label: string; value: string | number }) {
   return (
@@ -37,6 +41,7 @@ function DiagnosticItem({ label, value }: { label: string; value: string | numbe
 export default function Times() {
   const {
     currentDraw,
+    settings,
     effectiveSettings,
     players,
     labels,
@@ -47,6 +52,99 @@ export default function Times() {
   const [shareOpen, setShareOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DrawDiagnostics | null>(null);
   const [storiesTeam, setStoriesTeam] = useState<DrawTeam | null>(null);
+  const [exportingStories, setExportingStories] = useState(false);
+  const [canShareAll, setCanShareAll] = useState(false);
+
+  // Web Share com vários arquivos (Instagram/WhatsApp) quando o navegador deixa.
+  useEffect(() => {
+    try {
+      const probe = new File([new Blob(["x"], { type: "image/png" })], "teste.png", {
+        type: "image/png",
+      });
+      setCanShareAll(
+        typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [probe] }),
+      );
+    } catch {
+      setCanShareAll(false);
+    }
+  }, []);
+
+  const storiesDateLabel = currentDraw?.date ?? formatDateBR(new Date());
+
+  const wait = (ms: number) =>
+    new Promise((resolve) => {
+      window.setTimeout(resolve, ms);
+    });
+
+  const buildAllStories = async () => {
+    const files: File[] = [];
+    for (const team of teams) {
+      const { blob, fileName } = await buildStoriesImage({
+        team,
+        players,
+        groupName: settings.groupName,
+        groupLogo: effectiveSettings.groupLogo,
+        dateLabel: storiesDateLabel,
+      });
+      files.push(new File([blob], fileName, { type: "image/png" }));
+    }
+    return files;
+  };
+
+  const handleDownloadAllStories = async () => {
+    if (teams.length === 0) return;
+    setExportingStories(true);
+    try {
+      for (const team of teams) {
+        const { blob, fileName } = await buildStoriesImage({
+          team,
+          players,
+          groupName: settings.groupName,
+          groupLogo: effectiveSettings.groupLogo,
+          dateLabel: storiesDateLabel,
+        });
+        downloadBlob(blob, fileName, 15000);
+        await wait(400);
+      }
+      toast.success(`${teams.length} escalações baixadas.`);
+    } catch {
+      toast.error("Não foi possível gerar as escalações.");
+    } finally {
+      setExportingStories(false);
+    }
+  };
+
+  const handleShareAllStories = async () => {
+    if (teams.length === 0) return;
+    setExportingStories(true);
+    try {
+      const files = await buildAllStories();
+      if (
+        typeof navigator.share === "function" &&
+        navigator.canShare?.({ files })
+      ) {
+        await navigator.share({
+          files,
+          title: `Escalações do ${settings.groupName}`,
+        });
+        return;
+      }
+      toast.info("Compartilhamento não disponível: baixando as imagens.");
+      files.forEach((file, index) => {
+        window.setTimeout(
+          () => downloadBlob(file, file.name, 15000),
+          index * 400,
+        );
+      });
+    } catch (shareError) {
+      if (!(shareError instanceof Error && shareError.name === "AbortError")) {
+        toast.error("Não foi possível compartilhar as escalações.");
+      }
+    } finally {
+      setExportingStories(false);
+    }
+  };
 
   /** Só libera o sorteio depois de definir times e jogadores por time. */
   const ready = effectiveSettings.configured;
@@ -208,6 +306,36 @@ export default function Times() {
                 Partidas do dia
               </Link>
             </Button>
+          ) : null}
+          {canShare ? (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                size="lg"
+                variant="outline"
+                className="w-full"
+                onClick={() => void handleDownloadAllStories()}
+                disabled={exportingStories}
+              >
+                {exportingStories ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Download className="h-5 w-5" />
+                )}
+                Baixar escalação de todos os times
+              </Button>
+              {canShareAll ? (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => void handleShareAllStories()}
+                  disabled={exportingStories}
+                >
+                  <Share2 className="h-5 w-5" />
+                  Compartilhar todas
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : (

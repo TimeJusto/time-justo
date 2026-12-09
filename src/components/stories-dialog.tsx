@@ -3,8 +3,7 @@ import { toast } from "sonner";
 import { Download, Loader2, Share2 } from "lucide-react";
 import type { DrawTeam } from "@/types";
 import { useApp } from "@/context/AppContext";
-import { getPlayerPhotoUrl } from "@/lib/playerPhotos";
-import { generateStoriesImage } from "@/lib/storiesImage";
+import { buildStoriesImage } from "@/lib/storiesExport";
 import { shareOrDownload } from "@/lib/shareImage";
 import { downloadBlob } from "@/lib/imageUtils";
 import { Button } from "@/components/ui/button";
@@ -53,29 +52,13 @@ export function StoriesDialog({
     let cancelled = false;
     setLoading(true);
 
-    (async () => {
-      const photoUrls: Record<string, string | null> = {};
-      await Promise.all(
-        team.players.map(async (drawPlayer) => {
-          const player = players.find((item) => item.id === drawPlayer.playerId);
-          if (!player?.photoPath) {
-            photoUrls[drawPlayer.playerId] = null;
-            return;
-          }
-          photoUrls[drawPlayer.playerId] = await getPlayerPhotoUrl(
-            player.photoPath,
-          );
-        }),
-      );
-
-      return generateStoriesImage({
-        groupName: settings.groupName,
-        groupLogo: effectiveSettings.groupLogo,
-        team,
-        dateLabel,
-        photoUrls,
-      });
-    })()
+    buildStoriesImage({
+      team,
+      players,
+      groupName: settings.groupName,
+      groupLogo: effectiveSettings.groupLogo,
+      dateLabel,
+    })
       .then((result) => {
         if (cancelled || !result) return;
         if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
