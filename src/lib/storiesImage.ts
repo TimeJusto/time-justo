@@ -530,8 +530,8 @@ export async function generateStoriesImage(
   // Diâmetro único: diminui se uma faixa não couber (mínimo 150).
   let diameter = CIRCLE_DIAMETER;
 
-  // Com 4 faixas (goleiro + 3 linhas) o nome do goleiro fica acima do círculo:
-  // um diâmetro um pouco menor mantém os nomes vizinhos sem sobreposição.
+  // Com 4 faixas (goleiro + 3 linhas) o goleiro sobe para o nome caber dentro
+  // do campo; um diâmetro um pouco menor mantém os nomes vizinhos separados.
   const bandSpacing =
     orderedBands.length > 1
       ? (PITCH_H * (lastPct - firstPct)) / (orderedBands.length - 1)
@@ -578,7 +578,18 @@ export async function generateStoriesImage(
 
     players.forEach((player, index) => {
       const x = xs[index];
-      const cy = centerY + (offsets[index] ?? 0);
+      // O goleiro sobe só o necessário para o nome ficar dentro do campo,
+      // acima da linha de fundo.
+      const gkMaxY =
+        PITCH_BOTTOM -
+        4 -
+        (NAME_SIZE_MAX + 12) -
+        labelGap -
+        radius -
+        CIRCLE_RING;
+      const rawY = centerY + (offsets[index] ?? 0);
+      const cy =
+        position === "Goleiro" ? Math.min(rawY, gkMaxY) : rawY;
       const photo = photos.get(player.playerId) ?? null;
 
       // Círculo com sombra, borda branca e fundo claro
@@ -619,11 +630,8 @@ export async function generateStoriesImage(
       const maxLabelWidth = Math.min(420, Math.max(150, neighborGap - 10));
       const layout = layoutName(ctx, player.playerName, maxLabelWidth);
 
-      const labelAbove = position === "Goleiro";
-      const topY = labelAbove
-        ? cy - radius - CIRCLE_RING - labelGap - layout.boxHeight
-        : cy + radius + CIRCLE_RING + labelGap;
-
+      // Nome abaixo do círculo, como nos outros jogadores.
+      const topY = cy + radius + CIRCLE_RING + labelGap;
       drawNameChip(ctx, layout, x, topY);
     });
   });
