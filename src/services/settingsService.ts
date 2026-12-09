@@ -3,6 +3,11 @@ import { INITIAL_SETTINGS } from "@/data/initialData";
 import { DEFAULT_GAME_TERM, isGameTerm } from "@/lib/labels";
 import { DEFAULT_GROUP_NAME, GROUP_NAME_MAX_LENGTH } from "@/lib/brand";
 import { DEFAULT_STAR_SCALE, isStarScale } from "@/lib/scale";
+import {
+  DEFAULT_JERSEY_IDS,
+  defaultJerseyId,
+  isJerseyColorId,
+} from "@/lib/teamColors";
 import { loadJSON, saveJSON, STORAGE_KEYS } from "./storage";
 
 /** Converte para inteiro respeitando o mínimo permitido (sem mínimos ocultos). */
@@ -64,7 +69,17 @@ export function normalizeSettings(
     ),
     groupLogo: merged.groupLogo ?? null,
     gameTerm: isGameTerm(merged.gameTerm) ? merged.gameTerm : DEFAULT_GAME_TERM,
+    jerseyColors: normalizeJerseyColors(merged.jerseyColors),
   };
+}
+
+/** Garante uma cor válida para cada time (A–F) e mantém as escolhidas. */
+function normalizeJerseyColors(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: Math.max(6, list.length) }, (_, index) => {
+    const value = list[index];
+    return isJerseyColorId(value) ? value : defaultJerseyId(index + 1);
+  });
 }
 
 export function getSettings(): Settings {

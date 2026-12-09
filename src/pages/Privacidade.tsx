@@ -41,8 +41,7 @@ export default function Privacidade() {
               controlar o plano (Grátis ou Premium) e liberar seus dados;
             </li>
             <li>
-              foto do rosto do jogador, quando você escolhe enviar, junto com a
-              confirmação de que o jogador autorizou o uso.
+              foto do rosto do jogador, quando você escolhe enviar.
             </li>
           </ul>
         </section>
@@ -52,8 +51,8 @@ export default function Privacidade() {
             Fotos dos jogadores
           </h3>
           <p className="text-muted-foreground">
-            A foto do rosto é opcional e só é gravada depois que você marca a
-            caixa "O jogador autorizou o uso da foto". Ela é recortada e
+            A foto do rosto é opcional e só é gravada quando você escolhe
+            enviá-la. Use fotos com a permissão do jogador. Ela é recortada e
             comprimida (cerca de 400x400) e guardada no armazenamento do app
             ligada à sua conta: outras contas não conseguem ver nem baixar.
             A foto é usada apenas para montar a escalação do time nas imagens

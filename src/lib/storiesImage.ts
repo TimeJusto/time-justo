@@ -2,6 +2,7 @@ import type { DrawPlayer, DrawTeam, Position } from "@/types";
 import { APP_LOGO, APP_NAME } from "@/lib/brand";
 import { formatEsquema } from "@/lib/format";
 import { teamLetter } from "@/lib/teamName";
+import { isLightColor } from "@/lib/teamColors";
 import { nameInitials } from "@/lib/initials";
 import { loadImage } from "@/lib/imageUtils";
 
@@ -9,11 +10,15 @@ const W = 1080;
 const H = 1920;
 const RENDER_SCALE = 2;
 
-/** Cabeçalho, campo e rodapé (medidas aprovadas). */
-const HEADER_BG_H = 314;
-const GOLD_LINE_Y = HEADER_BG_H + 2;
-const PITCH_TOP = 380;
-const PITCH_BOTTOM = 1800;
+/** Área segura dos Stories: nada importante nos 140 de cima e 200 de baixo. */
+const SAFE_TOP = 140;
+const SAFE_BOTTOM = H - 200;
+
+/** Cabeçalho, campo e rodapé. */
+const HEADER_TOP = SAFE_TOP + 10;
+const HEADER_BG_H = 418;
+const PITCH_TOP = 450;
+const PITCH_BOTTOM = 1580;
 const PITCH_HEIGHT = PITCH_BOTTOM - PITCH_TOP;
 const PITCH_TOP_WIDTH = 900;
 const PITCH_BOTTOM_WIDTH = 1000;
@@ -30,15 +35,22 @@ const ARC_RADIUS = FIELD_LENGTH_PX * 0.087;
 const PLAYER_DIAMETER = 190;
 const PLAYER_MIN_DIAMETER = 150;
 const PLAYER_RING = 8;
+const NAME_HALF_CHIP = 26;
 const MIN_SIDE_MARGIN = 150;
 const MIN_GAP = 30;
 const GOLD = "#C9A24B";
 
 const FONT_STACK =
   'Aptos, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const NAME_STACK =
+  '"Bebas Neue", "Oswald", "Arial Narrow", Impact, sans-serif';
 
 function font(weight: number | string, size: number): string {
   return `${weight} ${size}px ${FONT_STACK}`;
+}
+
+function nameFont(size: number): string {
+  return `700 ${size}px ${NAME_STACK}`;
 }
 
 export interface StoriesImageInput {
@@ -46,6 +58,8 @@ export interface StoriesImageInput {
   groupLogo: string | null;
   team: DrawTeam;
   dateLabel: string;
+  /** Cor do colete do time (hex). */
+  jerseyColor: string;
   /** URL da foto por jogador (id → URL assinada). */
   photoUrls: Record<string, string | null>;
 }
@@ -66,6 +80,14 @@ function fieldWidthAt(y: number): number {
 
 function fieldLeftAt(y: number): number {
   return W / 2 - fieldWidthAt(y) / 2;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -102,7 +124,7 @@ function roundRect(
   ctx.closePath();
 }
 
-/** Texto com espaçamento entre letras (canvas sem suporte a letterSpacing). */
+/** Texto com espaçamento entre letras. */
 function drawTracked(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -123,25 +145,26 @@ function drawTracked(
   ctx.textAlign = "center";
 }
 
-/** Escolhe o nome que caiba: completo, reduzido ou "Nome S.". */
+/** Nome em maiúsculas: completo, reduzido ou "LUCAS P.". */
 function fitName(
   ctx: CanvasRenderingContext2D,
-  name: string,
+  rawName: string,
   maxWidth: number,
 ): { text: string; size: number } {
+  const name = rawName.trim().toUpperCase();
   let size = 40;
   const measure = (value: string, fontSize: number) => {
-    ctx.font = font("bold", fontSize);
+    ctx.font = nameFont(fontSize);
     return ctx.measureText(value).width;
   };
 
   while (size > 30 && measure(name, size) > maxWidth) size -= 2;
   if (measure(name, size) <= maxWidth) return { text: name, size };
 
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = name.split(/\s+/).filter(Boolean);
   const short =
     parts.length > 1
-      ? `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`
+      ? `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`
       : parts[0] ?? name;
 
   let shortSize = 40;
@@ -150,23 +173,25 @@ function fitName(
   return { text: short, size: shortSize };
 }
 
+/** Etiqueta presa na base do círculo (metade para dentro, metade para fora). */
 function drawNameChip(
   ctx: CanvasRenderingContext2D,
   cx: number,
-  y: number,
-  name: string,
+  circleBottomY: number,
+  playerName: string,
   maxWidth: number,
 ): void {
-  const { text, size } = fitName(ctx, name, maxWidth - 32);
+  const { text, size } = fitName(ctx, playerName, maxWidth - 26);
   const textWidth = ctx.measureText(text).width;
-  const boxWidth = Math.min(maxWidth, textWidth + 32);
-  const boxHeight = size + 18;
+  const boxWidth = Math.min(maxWidth, textWidth + 26);
+  const boxHeight = size + 12;
   const boxX = Math.min(Math.max(6, cx - boxWidth / 2), W - 6 - boxWidth);
+  const boxY = circleBottomY - boxHeight / 2;
 
   const previousBaseline = ctx.textBaseline;
   ctx.save();
-  roundRect(ctx, boxX, y, boxWidth, boxHeight, boxHeight / 2);
-  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  roundRect(ctx, boxX, boxY, boxWidth, boxHeight, boxHeight / 2);
+  ctx.fillStyle = "rgba(0,0,0,0.72)";
   ctx.fill();
   ctx.strokeStyle = GOLD;
   ctx.lineWidth = 2;
@@ -174,9 +199,13 @@ function drawNameChip(
 
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(0,0,0,0.65)";
+  ctx.lineWidth = 2;
+  ctx.font = nameFont(size);
+  ctx.strokeText(text, boxX + boxWidth / 2, boxY + boxHeight / 2 + 1);
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = font("bold", size);
-  ctx.fillText(text, boxX + boxWidth / 2, y + boxHeight / 2 + 1);
+  ctx.fillText(text, boxX + boxWidth / 2, boxY + boxHeight / 2 + 1);
   ctx.restore();
   ctx.textBaseline = previousBaseline;
 }
@@ -192,12 +221,24 @@ function bandOffset(index: number, count: number): number {
 
 /**
  * Escalação do time para os Stories (1080x1920).
- * Campo com marcações oficiais, jogadores nas faixas do esquema e nome em
- * etiqueta escura com borda dourada logo abaixo do círculo.
+ * Fundo de estádio desenhado por código, campo com marcações oficiais e
+ * jogadores nas faixas do esquema, com a cor de colete do time.
  */
 export async function generateStoriesImage(
   input: StoriesImageInput,
 ): Promise<StoriesImageResult> {
+  const jersey = input.jerseyColor;
+  const lightJersey = isLightColor(jersey);
+
+  if (typeof document !== "undefined" && "fonts" in document) {
+    try {
+      await document.fonts.load('40px "Bebas Neue"');
+      await document.fonts.load('700 40px "Bebas Neue"');
+    } catch {
+      // Sem a fonte condensada, usa a pilha de fallback.
+    }
+  }
+
   const [groupImg, appImg] = await Promise.all([
     input.groupLogo ? loadImage(input.groupLogo) : Promise.resolve(null),
     loadImage(APP_LOGO),
@@ -224,14 +265,55 @@ export async function generateStoriesImage(
   ctx.imageSmoothingQuality = "high";
   ctx.textBaseline = "alphabetic";
 
-  // Fundo (verde escuro fora do campo e no rodapé)
-  ctx.fillStyle = "#0F2A20";
+  /* ---------------------------------------------------------------- */
+  /* Estádio: fundo escuro, refletores e névoa na cor do time          */
+  /* ---------------------------------------------------------------- */
+  const base = ctx.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0, "#04120C");
+  base.addColorStop(0.45, "#0A2118");
+  base.addColorStop(1, "#04120C");
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, W, H);
+
+  for (const direction of [1, -1]) {
+    const originX = direction === 1 ? 0 : W;
+    const beam = ctx.createLinearGradient(
+      originX,
+      0,
+      originX + direction * 620,
+      1320,
+    );
+    beam.addColorStop(0, "rgba(255,255,255,0.20)");
+    beam.addColorStop(0.45, "rgba(255,255,255,0.07)");
+    beam.addColorStop(1, "rgba(255,255,255,0)");
+
+    ctx.beginPath();
+    ctx.moveTo(originX, 0);
+    ctx.lineTo(originX + direction * 200, 0);
+    ctx.lineTo(originX + direction * 780, 1340);
+    ctx.lineTo(originX + direction * 110, 1340);
+    ctx.closePath();
+    ctx.fillStyle = beam;
+    ctx.fill();
+  }
+
+  const fog = ctx.createRadialGradient(540, 980, 120, 540, 980, 820);
+  fog.addColorStop(0, hexToRgba(jersey, 0.30));
+  fog.addColorStop(0.55, hexToRgba(jersey, 0.12));
+  fog.addColorStop(1, hexToRgba(jersey, 0));
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(540, 760, 40, 540, 760, 620);
+  glow.addColorStop(0, hexToRgba(jersey, 0.22));
+  glow.addColorStop(1, hexToRgba(jersey, 0));
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   /* ---------------------------------------------------------------- */
-  /* Topo                                                              */
+  /* Cabeçalho (abaixo dos 140 px)                                     */
   /* ---------------------------------------------------------------- */
-  ctx.fillStyle = "#243F35";
+  ctx.fillStyle = "rgba(6,22,15,0.55)";
   ctx.fillRect(0, 0, W, HEADER_BG_H);
   ctx.fillStyle = GOLD;
   ctx.fillRect(0, HEADER_BG_H, W, 2);
@@ -240,9 +322,9 @@ export async function generateStoriesImage(
     for (const cx of [112, W - 112]) {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, 78, 70, 0, Math.PI * 2);
+      ctx.arc(cx, HEADER_TOP + 70, 70, 0, Math.PI * 2);
       ctx.clip();
-      drawCover(ctx, brandImg, cx, 78, 140);
+      drawCover(ctx, brandImg, cx, HEADER_TOP + 70, 140);
       ctx.restore();
     }
   }
@@ -255,17 +337,17 @@ export async function generateStoriesImage(
     groupSize -= 2;
     ctx.font = font("bold", groupSize);
   }
-  ctx.fillText(input.groupName, W / 2, 92);
+  ctx.fillText(input.groupName, W / 2, HEADER_TOP + 86);
 
   ctx.fillStyle = GOLD;
   ctx.font = font("bold", 20);
-  drawTracked(ctx, "ESCALAÇÃO", W / 2, 172, 7);
+  drawTracked(ctx, "ESCALAÇÃO", W / 2, HEADER_TOP + 156, 7);
 
-  // Faixa com a letra do time
-  const pillW = 420;
-  const pillH = 80;
+  // Faixa com a letra do time na cor do colete
+  const pillW = 400;
+  const pillH = 68;
   const pillX = W / 2 - pillW / 2;
-  const pillY = 190;
+  const pillY = HEADER_TOP + 168;
   ctx.beginPath();
   const pillR = pillH / 2;
   ctx.moveTo(pillX + pillR, pillY);
@@ -274,26 +356,26 @@ export async function generateStoriesImage(
   ctx.arcTo(pillX, pillY + pillH, pillX, pillY, pillR);
   ctx.arcTo(pillX, pillY, pillX + pillW, pillY, pillR);
   ctx.closePath();
-  ctx.fillStyle = "rgba(255,255,255,0.10)";
+  ctx.fillStyle = jersey;
   ctx.fill();
   ctx.strokeStyle = GOLD;
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = font("bold", 54);
+  ctx.fillStyle = lightJersey ? "#14251C" : "#FFFFFF";
+  ctx.font = font("bold", 50);
   ctx.fillText(
     `TIME ${teamLetter(input.team.teamNumber)}`,
     W / 2,
-    pillY + pillH / 2 + 19,
+    pillY + pillH / 2 + 16,
   );
 
   ctx.fillStyle = "#D9E4DD";
-  ctx.font = font(600, 30);
+  ctx.font = font(600, 26);
   ctx.fillText(
     `Esquema ${formatEsquema(input.team)} · ${input.dateLabel}`,
     W / 2,
-    300,
+    HEADER_TOP + 260,
   );
 
   /* ---------------------------------------------------------------- */
@@ -337,12 +419,11 @@ export async function generateStoriesImage(
     ctx.fill();
   }
 
-  // Marcações (espessura e cor aprovadas)
+  // Marcações
   const lineColor = "rgba(255,255,255,0.55)";
   ctx.strokeStyle = lineColor;
   ctx.lineWidth = 6;
 
-  // Contorno (linhas laterais e de fundo)
   ctx.beginPath();
   ctx.moveTo(fieldLeftAt(PITCH_TOP), PITCH_TOP);
   ctx.lineTo(fieldLeftAt(PITCH_TOP) + fieldWidthAt(PITCH_TOP), PITCH_TOP);
@@ -354,14 +435,12 @@ export async function generateStoriesImage(
   ctx.closePath();
   ctx.stroke();
 
-  // Linha do meio-campo
   const midY = (PITCH_TOP + PITCH_BOTTOM) / 2;
   ctx.beginPath();
   ctx.moveTo(fieldLeftAt(midY), midY);
   ctx.lineTo(fieldLeftAt(midY) + fieldWidthAt(midY), midY);
   ctx.stroke();
 
-  // Círculo central com ponto (mesmo raio da meia-lua)
   ctx.beginPath();
   ctx.arc(W / 2, midY, ARC_RADIUS, 0, Math.PI * 2);
   ctx.stroke();
@@ -370,7 +449,6 @@ export async function generateStoriesImage(
   ctx.fillStyle = lineColor;
   ctx.fill();
 
-  // Áreas, marcas e meias-luas nas duas metades
   for (const isBottom of [true, false]) {
     const lineY = isBottom ? PITCH_BOTTOM : PITCH_TOP;
     const direction = isBottom ? -1 : 1;
@@ -399,14 +477,12 @@ export async function generateStoriesImage(
     ctx.closePath();
     ctx.stroke();
 
-    // Marca do pênalti
     const spotY = lineY + direction * PENALTY_SPOT_DEPTH;
     ctx.beginPath();
     ctx.arc(W / 2, spotY, 7, 0, Math.PI * 2);
     ctx.fillStyle = lineColor;
     ctx.fill();
 
-    // Meia-lua: só a parte fora da grande área, voltada ao meio-campo
     const dy = Math.abs(backY - spotY);
     const dx = Math.sqrt(Math.max(0, ARC_RADIUS * ARC_RADIUS - dy * dy));
     if (dx > 0) {
@@ -422,7 +498,6 @@ export async function generateStoriesImage(
     }
   }
 
-  // Arcos de escanteio
   const cornerRadius = 34;
   const corners: Array<[number, number, number, number]> = [
     [fieldLeftAt(PITCH_TOP), PITCH_TOP, 0, Math.PI / 2],
@@ -446,9 +521,9 @@ export async function generateStoriesImage(
     ctx.stroke();
   }
 
-  // Gols: redes fora do campo, atrás da linha de fundo
+  // Gols: redes fora do campo
   const goalW = 260;
-  const goalDepth = 46;
+  const goalDepth = 28;
   for (const isBottom of [true, false]) {
     const lineY = isBottom ? PITCH_BOTTOM : PITCH_TOP;
     const goalX = W / 2 - goalW / 2;
@@ -514,7 +589,6 @@ export async function generateStoriesImage(
     (position) => (byPosition.get(position)?.length ?? 0) > 0,
   );
 
-  // Faixas de linha: 1→centro; 2→30/70; 3→25/50/76 (do gol de baixo)
   const linePcts =
     outfield.length >= 3
       ? [0.25, 0.5, 0.76]
@@ -522,7 +596,6 @@ export async function generateStoriesImage(
         ? [0.3, 0.7]
         : [0.5];
 
-  // Diâmetro igual para todos; diminui só se uma faixa tiver 5+ jogadores.
   let radius = PLAYER_DIAMETER / 2;
   for (const position of [...outfield, "Goleiro" as Position]) {
     const count = byPosition.get(position)?.length ?? 0;
@@ -536,29 +609,30 @@ export async function generateStoriesImage(
     );
   }
 
+  const lineBands = outfield.map((position, index) => ({
+    position,
+    y: Math.max(
+      PITCH_TOP + radius + 12,
+      Math.min(PITCH_BOTTOM - radius - 12, PITCH_BOTTOM - PITCH_HEIGHT * linePcts[index]),
+    ),
+  }));
+
   const bands: Array<{ position: Position; y: number }> = [];
 
   const goalkeeper = byPosition.get("Goleiro") ?? [];
   if (goalkeeper.length > 0) {
     const naturalY = PITCH_BOTTOM - PITCH_HEIGHT * 0.06;
-    // Só o necessário para o círculo ficar inteiro e o nome acima do rodapé.
-    const y = Math.min(naturalY, PITCH_BOTTOM - radius + 2);
-    bands.push({
-      position: "Goleiro",
-      y: Math.max(PITCH_TOP + radius + 12, y),
-    });
+    const lastChipBottom = lineBands.length
+      ? Math.max(
+          ...lineBands.map(
+            (band) => band.y + radius + NAME_HALF_CHIP + 20,
+          ),
+        )
+      : 0;
+    const y = Math.max(naturalY, lastChipBottom + 4 + radius);
+    bands.push({ position: "Goleiro", y });
   }
-
-  outfield.forEach((position, index) => {
-    const y = PITCH_BOTTOM - PITCH_HEIGHT * linePcts[index];
-    bands.push({
-      position,
-      y: Math.max(
-        PITCH_TOP + radius + 12,
-        Math.min(PITCH_BOTTOM - radius - 12, y),
-      ),
-    });
-  });
+  bands.push(...lineBands);
 
   const XPCT: Record<number, number[]> = {
     1: [0.5],
@@ -595,18 +669,24 @@ export async function generateStoriesImage(
       const y = band.y + bandOffset(index, count);
       const photo = photos.get(player.playerId) ?? null;
 
-      // Círculo branco com sombra
+      // Borda do círculo na cor do colete, com contorno branco fino
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,0.35)";
       ctx.shadowBlur = 14;
       ctx.shadowOffsetY = 5;
       ctx.beginPath();
       ctx.arc(x, y, radius + PLAYER_RING, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = jersey;
       ctx.fill();
       ctx.restore();
 
-      // Foto (ou iniciais)
+      ctx.beginPath();
+      ctx.arc(x, y, radius + PLAYER_RING + 1, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Foto (ou iniciais na cor do colete)
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -614,16 +694,16 @@ export async function generateStoriesImage(
       if (photo) {
         drawCover(ctx, photo, x, y, radius * 2);
       } else {
-        ctx.fillStyle = "#E8EFEA";
+        ctx.fillStyle = "#F3F6F4";
         ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-        ctx.fillStyle = "#243F35";
+        ctx.fillStyle = lightJersey ? "#6B5A18" : jersey;
         ctx.textAlign = "center";
         ctx.font = font("bold", Math.round(radius * 0.8));
         ctx.fillText(nameInitials(player.playerName), x, y + radius * 0.28);
       }
       ctx.restore();
 
-      // Nome em etiqueta escura
+      // Nome preso na base do círculo
       const neighborGap = (() => {
         if (count === 1) return 420;
         const distances: number[] = [];
@@ -631,16 +711,12 @@ export async function generateStoriesImage(
         if (index < count - 1) distances.push(Math.abs(xs[index + 1] - x));
         return distances.length > 0 ? Math.min(...distances) : 420;
       })();
-      const maxLabelWidth = Math.min(420, Math.max(160, neighborGap - 14));
-
-      const chipY = y + radius + PLAYER_RING + 4;
-      const chipHeightGuess = 58;
-      const below = chipY + chipHeightGuess <= H - 8;
+      const maxLabelWidth = Math.min(420, Math.max(170, neighborGap - 6));
 
       drawNameChip(
         ctx,
         x,
-        below ? chipY : y - radius - PLAYER_RING - 4 - chipHeightGuess,
+        y + radius + PLAYER_RING,
         player.playerName,
         maxLabelWidth,
       );
@@ -648,16 +724,16 @@ export async function generateStoriesImage(
   }
 
   /* ---------------------------------------------------------------- */
-  /* Rodapé                                                            */
+  /* Rodapé (termina acima dos 200 px finais)                          */
   /* ---------------------------------------------------------------- */
   const footerText = `Feito com o app ${APP_NAME}`;
-  const logoSize = 28;
+  const logoSize = 22;
   const gap = 10;
-  ctx.font = font(500, 22);
+  ctx.font = font(500, 20);
   const textWidth = ctx.measureText(footerText).width;
   const totalWidth = logoSize + gap + textWidth;
   const startX = (W - totalWidth) / 2;
-  const footerCenterY = H - 16;
+  const footerCenterY = SAFE_BOTTOM - 14;
 
   if (appImg) {
     ctx.save();
@@ -676,8 +752,8 @@ export async function generateStoriesImage(
 
   ctx.textAlign = "left";
   ctx.fillStyle = "#AFC4B8";
-  ctx.font = font(500, 22);
-  ctx.fillText(footerText, startX + logoSize + gap, footerCenterY + 8);
+  ctx.font = font(500, 20);
+  ctx.fillText(footerText, startX + logoSize + gap, footerCenterY + 7);
   ctx.textAlign = "center";
 
   const blob = await new Promise<Blob>((resolve, reject) => {

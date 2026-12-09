@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -40,7 +39,6 @@ interface PlayerDialogProps {
     stars: number;
     confirmed: boolean;
     photoPath: string | null;
-    photoConsent: boolean;
   }) => string | null;
 }
 
@@ -58,7 +56,6 @@ export function PlayerDialog({
   const [stars, setStars] = useState("3");
   const [confirmed, setConfirmed] = useState(true);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
-  const [photoConsent, setPhotoConsent] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,7 +87,6 @@ export function PlayerDialog({
       setStars(String(initial?.stars ?? Math.min(3, starScale)));
       setConfirmed(initial?.confirmed ?? true);
       setPhotoPath(initial?.photoPath ?? null);
-      setPhotoConsent(initial?.photoConsent ?? false);
       setPhotoFile(null);
       clearPreviewUrl();
       setPhotoPreview(null);
@@ -120,17 +116,11 @@ export function PlayerDialog({
     setPhotoPreview(null);
     setPhotoFile(null);
     setPhotoPath(null);
-    setPhotoConsent(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleSubmit = async () => {
     const hasPhoto = Boolean(photoFile || photoPath);
-    if (hasPhoto && !photoConsent) {
-      setError("Confirme a autorização do jogador para usar a foto.");
-      return;
-    }
-
     setBusy(true);
     let uploadedPath: string | null = null;
 
@@ -148,7 +138,6 @@ export function PlayerDialog({
         stars: Number(stars),
         confirmed,
         photoPath: hasPhoto ? finalPath : null,
-        photoConsent: hasPhoto ? photoConsent : false,
       });
 
       if (result !== null) {
@@ -249,23 +238,9 @@ export function PlayerDialog({
             </div>
           </div>
 
-          <label
-            htmlFor="player-photo-consent"
-            className="flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
-          >
-            <Checkbox
-              id="player-photo-consent"
-              checked={photoConsent}
-              onCheckedChange={(checked) => setPhotoConsent(checked === true)}
-              className="mt-0.5"
-            />
-            <span className="text-muted-foreground">
-              O jogador autorizou o uso da foto
-            </span>
-          </label>
-          <p className="-mt-2 text-xs text-muted-foreground">
-            A foto é opcional, usada na escalação para os Stories. Ela fica
-            guardada na sua conta e só aparece para você.
+          <p className="-mt-1 text-xs text-muted-foreground">
+            Use fotos com a permissão do jogador. A foto é opcional, usada na
+            escalação para os Stories, e fica guardada na sua conta.
           </p>
 
           <div className="grid gap-2">

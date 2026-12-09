@@ -1,0 +1,4 @@
+-- A autorização da foto passa a ser apenas um aviso no cadastro:
+-- a foto volta a ser opcional sem exigir a caixa de confirmação.
+alter table public.players
+  drop constraint if exists players_photo_consent_check;
