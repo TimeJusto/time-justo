@@ -69,6 +69,7 @@ import {
   type PremiumSource,
 } from "@/lib/planLimits";
 import { NETWORK_ERROR_MESSAGE } from "@/lib/networkMessages";
+import { deletePlayerPhoto } from "@/lib/playerPhotos";
 import { useAuth } from "./AuthContext";
 
 export interface PlayerInput {
@@ -76,6 +77,10 @@ export interface PlayerInput {
   position: Position;
   stars: number;
   confirmed: boolean;
+  /** Caminho da foto no armazenamento (null = sem foto). */
+  photoPath?: string | null;
+  /** Autorização do jogador para usar a foto. */
+  photoConsent?: boolean;
 }
 
 interface AppContextValue {
@@ -285,6 +290,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         position: input.position,
         stars: clampStars(input.stars, effectiveSettings.starScale),
         confirmed: input.confirmed,
+        photoPath: input.photoPath ?? null,
+        photoConsent: input.photoConsent ?? false,
       };
       commit({ players: sortPlayers([...players, player]) }, ["players"]);
       return null;
@@ -315,6 +322,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 position: input.position,
                 stars,
                 confirmed: input.confirmed,
+                photoPath: input.photoPath ?? null,
+                photoConsent: input.photoConsent ?? false,
               };
             }),
           ),
@@ -328,6 +337,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const deletePlayer = useCallback(
     (id: string) => {
+      const removed = players.find((player) => player.id === id);
+      if (removed?.photoPath) void deletePlayerPhoto(removed.photoPath);
       markTombstone(scopeRef.current, "players", id);
       commit(
         { players: players.filter((player) => player.id !== id) },
@@ -531,9 +542,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /** Volta o espaço em uso ao padrão: sem jogadores, sem histórico, configurações padrão. */
   const resetAll = useCallback(() => {
-    players.forEach((player) =>
-      markTombstone(scopeRef.current, "players", player.id),
-    );
+    players.forEach((player) => {
+      markTombstone(scopeRef.current, "players", player.id);
+      if (player.photoPath) void deletePlayerPhoto(player.photoPath);
+    });
     history.forEach((draw) =>
       markTombstone(scopeRef.current, "matches", draw.id),
     );
@@ -541,9 +553,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [players, history, commit]);
 
   const clearAll = useCallback(() => {
-    players.forEach((player) =>
-      markTombstone(scopeRef.current, "players", player.id),
-    );
+    players.forEach((player) => {
+      markTombstone(scopeRef.current, "players", player.id);
+      if (player.photoPath) void deletePlayerPhoto(player.photoPath);
+    });
     history.forEach((draw) =>
       markTombstone(scopeRef.current, "matches", draw.id),
     );

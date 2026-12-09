@@ -9,6 +9,10 @@ export interface Player {
   position: Position;
   stars: number;
   confirmed: boolean;
+  /** Caminho da foto no armazenamento do Cloud (bucket privado). */
+  photoPath?: string | null;
+  /** O jogador autorizou o uso da foto. */
+  photoConsent?: boolean;
 }
 
 export interface Settings {

@@ -1,0 +1,39 @@
+-- Fotos dos jogadores: colunas no cadastro e bucket privado por conta.
+alter table public.players add column if not exists photo_path text;
+alter table public.players add column if not exists photo_consent boolean not null default false;
+
+insert into storage.buckets (id, name, public)
+values ('player-photos', 'player-photos', false)
+on conflict (id) do update set public = false;
+
+create policy "player_photos_read_own" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'player-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+create policy "player_photos_insert_own" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'player-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+create policy "player_photos_update_own" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'player-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'player-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+create policy "player_photos_delete_own" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'player-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PlayerDialog } from "@/components/player-dialog";
+import { PlayerAvatar } from "@/components/player-avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 
 function SummaryRow({
@@ -235,7 +236,16 @@ export default function Cadastro() {
                 ) : (
                   filtered.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="font-medium">{p.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <PlayerAvatar
+                            name={p.name}
+                            photoPath={p.photoPath}
+                            size={28}
+                          />
+                          <span>{p.name}</span>
+                        </div>
+                      </TableCell>
                       <TableCell>{p.position}</TableCell>
                       <TableCell>{formatStars(p.stars)}</TableCell>
                       <TableCell className="text-center">
@@ -285,6 +295,11 @@ export default function Cadastro() {
             ) : (
               filtered.map((p) => (
                 <li key={p.id} className="flex items-center gap-2 px-4 py-3">
+                  <PlayerAvatar
+                    name={p.name}
+                    photoPath={p.photoPath}
+                    size={36}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{p.name}</div>
                     <div className="text-xs text-muted-foreground">

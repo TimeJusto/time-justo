@@ -1,0 +1,4 @@
+-- Foto só existe no cadastro com a autorização registrada.
+alter table public.players
+  add constraint players_photo_consent_check
+  check (photo_path is null or photo_consent = true);

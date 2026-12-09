@@ -6,13 +6,14 @@ import {
   CheckCircle2,
   MessageCircle,
   Save,
+  Share2,
   Trophy,
   Settings as SettingsIcon,
   Shuffle,
   UserPlus,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import type { DrawDiagnostics } from "@/types";
+import type { DrawDiagnostics, DrawTeam } from "@/types";
 import { buildValidation } from "@/algorithm/drawAlgorithm";
 import { formatDateBR } from "@/lib/format";
 import { sortTeamsByNumber, teamCardKey } from "@/lib/normalize";
@@ -21,6 +22,7 @@ import { TeamCard } from "@/components/team-card";
 import { ValidationPanel } from "@/components/validation-panel";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ShareDialog } from "@/components/share-dialog";
+import { StoriesDialog } from "@/components/stories-dialog";
 
 function DiagnosticItem({ label, value }: { label: string; value: string | number }) {
   return (
@@ -37,6 +39,7 @@ export default function Times() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DrawDiagnostics | null>(null);
+  const [storiesTeam, setStoriesTeam] = useState<DrawTeam | null>(null);
 
   /** Só libera o sorteio depois de definir times e jogadores por time. */
   const ready = effectiveSettings.configured;
@@ -172,7 +175,17 @@ export default function Times() {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {teams.map((team) => (
-                <TeamCard key={teamCardKey(team)} team={team} />
+                <div key={teamCardKey(team)} className="flex flex-col gap-2">
+                  <TeamCard team={team} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setStoriesTeam(team)}
+                  >
+                    <Share2 className="h-4 w-4" />
+                    Escalação para os Stories
+                  </Button>
+                </div>
               ))}
             </div>
             {validation ? (
@@ -248,6 +261,15 @@ export default function Times() {
           dateLabel={currentDraw?.date ?? formatDateBR(new Date())}
         />
       ) : null}
+
+      <StoriesDialog
+        open={storiesTeam !== null}
+        onOpenChange={(open) => {
+          if (!open) setStoriesTeam(null);
+        }}
+        team={storiesTeam}
+        dateLabel={currentDraw?.date ?? formatDateBR(new Date())}
+      />
     </div>
   );
 }

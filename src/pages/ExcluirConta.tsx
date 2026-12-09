@@ -85,6 +85,7 @@ export default function ExcluirConta() {
           </h3>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
             <li>o e-mail e a conta de acesso (com a senha);</li>
+            <li>as fotos dos jogadores enviadas por você;</li>
             <li>seu perfil e a situação do plano;</li>
             <li>
               jogadores, configurações, sorteio atual, partidas e histórico;

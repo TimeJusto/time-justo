@@ -48,9 +48,28 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
-    const { error: deleteError } = await admin.auth.admin.deleteUser(
-      userData.user.id,
-    );
+    const userId = userData.user.id;
+
+    // Fotos dos jogadores: remove a pasta da conta (bucket privado).
+    const { data: photoFiles, error: listError } = await admin.storage
+      .from("player-photos")
+      .list(userId);
+
+    if (listError) {
+      console.error("delete-account: photo list failed", listError.message);
+    } else if (photoFiles && photoFiles.length > 0) {
+      const { error: removeError } = await admin.storage
+        .from("player-photos")
+        .remove(photoFiles.map((file) => `${userId}/${file.name}`));
+      if (removeError) {
+        console.error(
+          "delete-account: photo remove failed",
+          removeError.message,
+        );
+      }
+    }
+
+    const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
 
     if (deleteError) {
       console.error(

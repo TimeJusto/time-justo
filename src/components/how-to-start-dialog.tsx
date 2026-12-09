@@ -34,6 +34,10 @@ const STEPS: ReactNode[] = [
   <>
     Na aba <strong>Histórico</strong>, veja os sorteios anteriores.
   </>,
+  <>
+    Coloque a foto no <strong>Cadastro</strong> e, depois do sorteio, toque em{" "}
+    <strong>Escalação para os Stories</strong>.
+  </>,
 ];
 
 /** Guia curto de boas-vindas (mostrado no primeiro acesso e pelo menu). */
@@ -52,7 +56,7 @@ export function HowToStartDialog({
             Como começar
           </DialogTitle>
           <DialogDescription>
-            Cinco passos, na ordem das abas do app.
+            Seis passos, na ordem das abas do app.
           </DialogDescription>
         </DialogHeader>
 

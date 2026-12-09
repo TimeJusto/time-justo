@@ -38,9 +38,29 @@ export default function Privacidade() {
             </li>
             <li>
               e-mail da conta, guardado no servidor para identificar você,
-              controlar o plano (Grátis ou Premium) e liberar seus dados.
+              controlar o plano (Grátis ou Premium) e liberar seus dados;
+            </li>
+            <li>
+              foto do rosto do jogador, quando você escolhe enviar, junto com a
+              confirmação de que o jogador autorizou o uso.
             </li>
           </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-bold uppercase tracking-wide">
+            Fotos dos jogadores
+          </h3>
+          <p className="text-muted-foreground">
+            A foto do rosto é opcional e só é gravada depois que você marca a
+            caixa "O jogador autorizou o uso da foto". Ela é recortada e
+            comprimida (cerca de 400x400) e guardada no armazenamento do app
+            ligada à sua conta: outras contas não conseguem ver nem baixar.
+            A foto é usada apenas para montar a escalação do time nas imagens
+            que você mesmo gera e compartilha (Stories, WhatsApp). Ao excluir o
+            jogador, a foto é apagada; ao excluir a conta, todas as fotos da
+            conta são apagadas.
+          </p>
         </section>
 
         <section className="space-y-2">
@@ -55,7 +75,8 @@ export default function Privacidade() {
             servidor do app, protegidos pelo seu login: o servidor só entrega os
             dados para a própria conta que os gravou. Em qualquer caso, uma cópia
             local é mantida no aparelho para o app abrir rápido e funcionar sem
-            internet.
+            internet. As fotos dos jogadores ficam no armazenamento do app
+            (nuvem), em uma pasta privada da sua conta.
           </p>
         </section>
 
@@ -79,9 +100,9 @@ export default function Privacidade() {
           </h3>
           <p className="text-muted-foreground">
             Você pode apagar tudo a qualquer momento em Configurações → "Apagar
-            todos os dados". Para apagar a conta e todos os dados da nuvem, use
-            "Excluir minha conta" em Configurações → Minha conta, ou siga as
-            instruções da página{" "}
+            todos os dados" (jogadores, partidas e fotos). Para apagar a conta e
+            todos os dados da nuvem, use "Excluir minha conta" em Configurações →
+            Minha conta, ou siga as instruções da página{" "}
             <Link
               className="font-medium text-primary underline underline-offset-4"
               to="/excluir-conta"

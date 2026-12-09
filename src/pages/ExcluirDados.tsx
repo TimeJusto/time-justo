@@ -44,7 +44,10 @@ export default function ExcluirDados() {
             O que é apagado
           </h3>
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>jogadores cadastrados (nome, posição, estrelas e confirmação);</li>
+            <li>
+              jogadores cadastrados (nome, posição, estrelas e confirmação) e as
+              fotos enviadas para eles;
+            </li>
             <li>
               configurações do grupo (nome, logo, times, jogadores por time e
               ajustes do sorteio);

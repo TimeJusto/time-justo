@@ -218,6 +218,8 @@ export async function fetchCloudSnapshot(
       position: row.position as Position,
       stars: row.stars,
       confirmed: row.confirmed,
+      photoPath: row.photo_path ?? null,
+      photoConsent: row.photo_consent ?? false,
     }));
 
     const history: Draw[] = matchRows.map((row) => ({
@@ -289,6 +291,8 @@ export async function pushEntities(
             position: player.position,
             stars: player.stars,
             confirmed: player.confirmed,
+            photo_path: player.photoPath ?? null,
+            photo_consent: player.photoConsent ?? false,
             updated_at: iso,
           })),
           { onConflict: "id" },
